@@ -5,7 +5,7 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 | Phase | What | Owner | Status |
 |---|---|---|---|
 | F0 | Name, scope, repo | Claude Code (+ Gemini research) | done 2026-12-01 |
-| F1 | Stats engine + `--json` | Claude Code, Opus 5.5 high; review Gemini 4 Neon xhigh | done 2026-12-01 (awaiting OK) |
+| F1 | Stats engine + `--json` | Claude Code, Opus 5.5 high; review Gemini 4 Neon xhigh | done 2026-12-01 |
 | F2 | TUI stories | Claude Code | todo |
 | F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | todo |
 | F4 | GoReleaser, AUR, README, demo GIF | Gemini 4 Hydrogen via agy | todo |
@@ -14,7 +14,7 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 
 ## F1 · Stats engine (2026-12-01)
 
-Branch `feat/stats-engine` (not committed yet).
+Branch `feat/stats-engine` (commit 9bc0e52, pushed; not merged into main yet).
 
 - `gitstories [path] [--year N] [--email ADDR]… [--json] [--version]`; flags may
   come after the path. Without `--json` it prints a 4-line text summary until F2.
