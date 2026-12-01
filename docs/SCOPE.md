@@ -1,0 +1,29 @@
+# v1.0 scope
+
+## Why gitstories (checked 2026-12-01, see research/)
+Nobody combines these; every local competitor has < 10 stars:
+- **All repos under a folder**, commits deduplicated by hash (clones!), several emails merged.
+- **Animated full-screen stories** in the terminal (Bubble Tea), progress bar on top.
+- **One Go binary**, 100 % offline, fast (parallel scan).
+- **Shareable without leaking work:** repo names hidden on the card by default.
+- Colours from the Omarchy theme when present.
+
+## Stories (in this order)
+1. Intro — year, number of repos/projects scanned.
+2. Total commits + active days + calendar heatmap that fills in.
+3. Longest streak.
+4. Rhythm: peak hour and weekday (hour × day heatmap).
+5. **Persona** (Night Owl, Early Bird, Weekend Warrior, Streak Machine, Code Surgeon…) — the centrepiece.
+6. Languages (% bars, by extension of changed files).
+7. Top projects (clones grouped into one project).
+8. Busiest day + lines added/deleted (surgeon ratio).
+9. Commit words: top word, fix/feat/wip split.
+10. vs last year (+/- %).
+11. Summary + "press S to save your card".
+
+## Flags
+`gitstories [path]` (default `.`), `--year`, `--email` (repeatable), `--json`,
+`--autoplay` (fixed pacing, for VHS recordings), `card -o file.svg [--show-repos]`.
+
+## Later (v1.1+)
+Spanish UI, repo-hopper vs deep-diver score, holiday commits, PNG 1080×1350 social card.

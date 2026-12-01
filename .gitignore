@@ -1,0 +1,4 @@
+/gitstories
+/dist/
+*.svg.tmp
+/coverage.out
