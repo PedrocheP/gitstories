@@ -1,0 +1,185 @@
+package collect
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/PedrocheP/gitstories/internal/testrepo"
+)
+
+// A realistic ~/Projects: one project cloned four ways (normal clone, shallow
+// clone, worktree, fork with extra work), a rebased branch left behind, a second
+// email, another author, and an unrelated project.
+func TestRunDedupAndGrouping(t *testing.T) {
+	root := t.TempDir()
+	luna := testrepo.Init(t, filepath.Join(root, "luna"))
+	luna.Git("remote", "add", "origin", "https://github.com/team/LunaWindow.git")
+	luna.Commit("me@home.io", "2026-01-01T10:00:00+01:00", "init", map[string]string{"main.go": testrepo.Lines(10, "a")})
+	luna.Commit("me@work.com", "2026-01-02T10:00:00+01:00", "feat: work email", map[string]string{"web.ts": testrepo.Lines(5, "b")})
+	luna.Commit("teammate@x.io", "2026-01-03T10:00:00+01:00", "theirs", map[string]string{"x.go": "x\n"})
+	luna.Commit("me@home.io", "2026-01-04T10:00:00+01:00", "fix: tides", map[string]string{"main.go": testrepo.Lines(12, "a")})
+	// A branch that is later rebased: the old copy stays on the "old" branch.
+	luna.Git("checkout", "-q", "-b", "old")
+	luna.Commit("me@home.io", "2026-01-05T10:00:00+01:00", "feat: rebased", map[string]string{"r.go": "r\n"})
+	luna.Git("checkout", "-q", "main")
+	luna.Commit("teammate@x.io", "2026-01-05T09:00:00+01:00", "theirs 2", map[string]string{"y.go": "y\n"})
+	luna.Git("checkout", "-q", "-b", "new")
+	testrepo.Run(t, luna.Dir, nil, "cherry-pick", "old")
+	luna.Git("checkout", "-q", "main")
+	luna.Git("worktree", "add", "-q", filepath.Join(root, "luna-wt"), "new")
+
+	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", luna.Dir, filepath.Join(root, "luna-copy"))
+	testrepo.Run(t, root, nil, "clone", "-q", "--depth=1", "file://"+luna.Dir, filepath.Join(root, "luna-shallow"))
+	fork := filepath.Join(root, "forks", "LunaFork")
+	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", luna.Dir, fork)
+	// Clones point at the real remote, the fork at its own URL (other spelling).
+	for _, d := range []string{"luna-copy", "luna-shallow"} {
+		testrepo.Run(t, filepath.Join(root, d), nil, "remote", "set-url", "origin", "git@github.com:team/LunaWindow")
+	}
+	testrepo.Run(t, fork, nil, "remote", "set-url", "origin", "git@github.com:me/LunaFork.git")
+	testrepo.Run(t, fork, []string{"GIT_AUTHOR_EMAIL=me@home.io", "GIT_AUTHOR_DATE=2026-02-01T10:00:00Z",
+		"GIT_COMMITTER_DATE=2026-02-01T10:00:00Z"}, "commit", "-q", "--allow-empty", "-m", "fork only")
+
+	other := testrepo.Init(t, filepath.Join(root, "dotfiles"))
+	other.Commit("me@home.io", "2026-03-01T23:30:00+01:00", "nvim config", map[string]string{"init.lua": "x\n"})
+	other.Commit("me@home.io", "2025-03-01T10:00:00Z", "last year", nil)
+
+	res, err := Run(context.Background(), Options{
+		Root: root, Year: 2026, Emails: []string{"ME@home.io", "me@work.com"}, NoConfigEmails: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Warnings) > 0 {
+		t.Fatalf("warnings: %v", res.Warnings)
+	}
+	r := res.Report
+
+	// init, work email, fix, rebased (once), fork only, nvim = 6.
+	if r.Totals.Commits != 6 {
+		t.Fatalf("commits = %d, want 6", r.Totals.Commits)
+	}
+	if r.Scan.Repos != 5 { // luna (+worktree), copy, shallow, fork, dotfiles
+		t.Errorf("repos = %d, want 5", r.Scan.Repos)
+	}
+	if r.Scan.Projects != 2 || len(r.Projects) != 2 {
+		t.Fatalf("projects = %+v", r.Projects)
+	}
+	p := r.Projects[0]
+	if p.Name != "LunaWindow" || p.Commits != 5 || p.Clones != 4 {
+		t.Errorf("main project = %+v", p)
+	}
+	if r.Projects[1].Name != "dotfiles" || r.Projects[1].Clones != 1 {
+		t.Errorf("second project = %+v", r.Projects[1])
+	}
+	// Line counts must come from the full clone, never from the shallow
+	// boundary (which would add the whole tree again).
+	if r.Totals.LinesAdded != 10+5+2+1+1 {
+		t.Errorf("lines added = %d", r.Totals.LinesAdded)
+	}
+	if r.PreviousYear.Commits != 1 {
+		t.Errorf("previous year = %+v", r.PreviousYear)
+	}
+	if len(r.Identity) != 2 || r.Identity[0] != "me@home.io" {
+		t.Errorf("identity = %v", r.Identity)
+	}
+}
+
+func TestNoIdentity(t *testing.T) {
+	root := t.TempDir()
+	testrepo.Init(t, root)
+	_, err := Run(context.Background(), Options{Root: root, Year: 2026, NoConfigEmails: true})
+	if !errors.Is(err, ErrNoIdentity) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRootInsideRepo(t *testing.T) {
+	r := testrepo.Init(t, t.TempDir())
+	r.Commit("me@x.io", "2026-05-01T10:00:00Z", "x", map[string]string{"sub/a.go": "a\n"})
+	res, err := Run(context.Background(), Options{
+		Root: filepath.Join(r.Dir, "sub"), Year: 2026, Emails: []string{"me@x.io"}, NoConfigEmails: true,
+	})
+	if err != nil || res.Report.Totals.Commits != 1 {
+		t.Fatalf("commits = %d, err = %v", res.Report.Totals.Commits, err)
+	}
+}
+
+func TestNormalizeRemote(t *testing.T) {
+	want := "github.com/me/thing"
+	for _, in := range []string{
+		"git@github.com:Me/Thing.git", "https://github.com/me/thing", "https://user@github.com/me/thing.git/",
+		"ssh://git@github.com/me/thing.git", "github.com:me/thing",
+	} {
+		if got := normalizeRemote(in); got != want {
+			t.Errorf("normalizeRemote(%q) = %q", in, got)
+		}
+	}
+	if got := normalizeRemote("/srv/git/thing.git"); got != "/srv/git/thing" {
+		t.Errorf("local path = %q", got)
+	}
+}
+
+func TestRepoName(t *testing.T) {
+	for in, want := range map[string]string{
+		"git@github.com:me/thing.git":        "thing",
+		"https://github.com/me/thing.git/":   "thing",
+		"https://gitlab.com/g/sub/thing":     "thing",
+		"/home/me/src/thing":                 "thing",
+		"":                                   "",
+		"ssh://git@host:2222/team/thing.git": "thing",
+	} {
+		if got := repoName(in); got != want {
+			t.Errorf("repoName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Two unrelated projects that got the same scripted commit in the same second
+// must stay two projects with one commit each.
+func TestSameSubjectSameSecondInUnrelatedProjects(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"a", "b"} {
+		r := testrepo.Init(t, filepath.Join(root, name))
+		r.Commit("me@x.io", "2026-02-01T10:00:00Z", "init "+name, map[string]string{"f": name})
+		r.Commit("me@x.io", "2026-03-01T10:00:00Z", "chore: update CI", map[string]string{"ci.yml": name})
+	}
+	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", filepath.Join(root, "b"), filepath.Join(root, "b-copy"))
+	res, err := Run(context.Background(), Options{Root: root, Year: 2026, Emails: []string{"me@x.io"}, NoConfigEmails: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := res.Report
+	if r.Totals.Commits != 4 || len(r.Projects) != 2 {
+		t.Fatalf("commits = %d, projects = %+v", r.Totals.Commits, r.Projects)
+	}
+	for _, p := range r.Projects {
+		if p.Commits != 2 {
+			t.Errorf("project %+v", p)
+		}
+	}
+}
+
+func TestProjectNamesNeverCollide(t *testing.T) {
+	root := t.TempDir()
+	for i, dir := range []string{"a/app (2)", "b/app", "c/app"} {
+		r := testrepo.Init(t, filepath.Join(root, dir))
+		r.Commit("me@x.io", "2026-02-01T10:00:00Z", "x", map[string]string{"f": dir + string(rune('0'+i))})
+	}
+	res, err := Run(context.Background(), Options{Root: root, Year: 2026, Emails: []string{"me@x.io"}, NoConfigEmails: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, p := range res.Report.Projects {
+		if seen[p.Name] {
+			t.Fatalf("duplicate project name %q in %+v", p.Name, res.Report.Projects)
+		}
+		seen[p.Name] = true
+	}
+	if len(seen) != 3 {
+		t.Fatalf("projects = %+v", res.Report.Projects)
+	}
+}

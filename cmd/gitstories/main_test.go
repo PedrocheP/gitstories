@@ -1,0 +1,58 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/PedrocheP/gitstories/internal/stats"
+	"github.com/PedrocheP/gitstories/internal/testrepo"
+)
+
+func TestJSONWithFlagsAfterPath(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	root := t.TempDir()
+	r := testrepo.Init(t, filepath.Join(root, "a"))
+	r.Commit("me@x.io", "2026-04-01T10:00:00Z", "feat: hello", map[string]string{"a.go": "a\n"})
+	r.Commit("me@x.io", "2025-04-01T10:00:00Z", "old", nil)
+
+	var out, errb bytes.Buffer
+	code := run(context.Background(), []string{root, "--json", "--email", "me@x.io", "--year=2026"},
+		&out, &errb, time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC))
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	var rep stats.Report
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.SchemaVersion != stats.SchemaVersion || rep.Year != 2026 || rep.Totals.Commits != 1 || rep.PreviousYear.Commits != 1 {
+		t.Fatalf("report = %+v", rep)
+	}
+}
+
+func TestNoIdentityMessage(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	var out, errb bytes.Buffer
+	if code := run(context.Background(), []string{t.TempDir()}, &out, &errb, time.Now()); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), "--email") {
+		t.Fatalf("stderr = %q", errb.String())
+	}
+}
+
+func TestBadArgs(t *testing.T) {
+	var out, errb bytes.Buffer
+	for _, args := range [][]string{{"a", "b"}, {"--year", "26"}, {"--nope"}, {"--", "dir", "--json"}} {
+		if code := run(context.Background(), args, &out, &errb, time.Now()); code != 2 {
+			t.Errorf("%v: exit %d", args, code)
+		}
+	}
+}
