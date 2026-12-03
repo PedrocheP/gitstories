@@ -1,0 +1,554 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="516" viewBox="0 0 840 516" role="img" aria-label="2024 in git">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --border: #d0d7de;
+      --panel: #f6f8fa;
+      --panel-border: #e5e9ee;
+      --fg: #1f2328;
+      --muted: #59636e;
+      --subtle: #818b98;
+      --pos: #1a7f37;
+      --neg: #cf222e;
+      --track: #eaeef2;
+      --cal-0: #ebedf0;
+      --cal-0-stroke: #dfe3e8;
+      --cal-1: #9be9a8;
+      --cal-2: #40c463;
+      --cal-3: #30a14e;
+      --cal-4: #216e39;
+      --accent: #cf222e;
+      --accent-bg: #fff0f1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --border: #30363d;
+        --panel: #161b22;
+        --panel-border: #262c36;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --subtle: #6e7681;
+        --pos: #3fb950;
+        --neg: #f85149;
+        --track: #21262d;
+        --cal-0: #161b22;
+        --cal-0-stroke: #21262d;
+        --cal-1: #0e4429;
+        --cal-2: #006d32;
+        --cal-3: #26a641;
+        --cal-4: #39d353;
+        --accent: #f85149;
+        --accent-bg: #2d1418;
+      }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--fg); }
+    .card-bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+    .panel { fill: var(--panel); stroke: var(--panel-border); stroke-width: 1; }
+    .hero-bg { fill: var(--accent-bg); stroke: var(--panel-border); stroke-width: 1; }
+    .hero-pill { fill: var(--accent); }
+    .title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .scan { font-size: 12px; fill: var(--muted); }
+    .hero-name { font-size: 18px; font-weight: 700; fill: var(--accent); }
+    .hero-why { font-size: 13px; font-weight: 500; fill: var(--fg); }
+    .hero-tag { font-size: 12px; fill: var(--muted); }
+    .kpi-label { font-size: 10px; font-weight: 600; letter-spacing: 0.7px; fill: var(--muted); }
+    .kpi-val { font-size: 21px; font-weight: 700; fill: var(--fg); }
+    .kpi-val-sm { font-size: 17px; font-weight: 700; fill: var(--fg); }
+    .kpi-sub { font-size: 11px; fill: var(--muted); }
+    .pos { fill: var(--pos); }
+    .neg { fill: var(--neg); }
+    .sec-title { font-size: 10px; font-weight: 600; letter-spacing: 0.7px; fill: var(--muted); }
+    .cal-lbl { font-size: 10px; fill: var(--muted); }
+    .cal-0 { fill: var(--cal-0); stroke: var(--cal-0-stroke); stroke-width: 0.6; }
+    .cal-1 { fill: var(--cal-1); }
+    .cal-2 { fill: var(--cal-2); }
+    .cal-3 { fill: var(--cal-3); }
+    .cal-4 { fill: var(--cal-4); }
+    .track { fill: var(--track); }
+    .legend-txt { font-size: 11px; fill: var(--fg); }
+    .legend-pct { font-size: 11px; fill: var(--muted); }
+    .bar-active { fill: var(--cal-2); }
+    .bar-peak { fill: var(--accent); }
+    .bar-zero { fill: var(--track); }
+    .proj-name { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .proj-stat { font-size: 11px; fill: var(--muted); }
+    .proj-bar { fill: var(--accent); }
+    .divider { stroke: var(--panel-border); stroke-width: 1; }
+    .footer { font-size: 11px; fill: var(--subtle); }
+  </style>
+  <rect class="card-bg" x="0.5" y="0.5" width="839" height="515" rx="12"/>
+  <text class="title" x="28" y="38">2024 in git</text>
+  <text class="scan" x="812" y="37" text-anchor="end">4 projects · 5 repos</text>
+  <rect class="hero-bg" x="28" y="52" width="784" height="58" rx="10"/>
+  <rect class="hero-pill" x="34" y="62" width="4" height="38" rx="2"/>
+  <g transform="translate(48,67)"><path d="M9.5 8 4 14l5.5 6M18.5 8 24 14l-5.5 6M15.5 6.5l-3 15" fill="none" stroke="var(--accent)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text class="hero-name" x="88" y="77">Code Surgeon</text>
+  <text class="hero-why" x="88" y="97">150 lines deleted per 100 added</text>
+  <text class="hero-tag" x="796" y="85" text-anchor="end">Deleting more than adding</text>
+  <rect class="panel" x="28" y="120" width="187" height="64" rx="8"/>
+  <rect class="panel" x="227" y="120" width="187" height="64" rx="8"/>
+  <rect class="panel" x="426" y="120" width="187" height="64" rx="8"/>
+  <rect class="panel" x="625" y="120" width="187" height="64" rx="8"/>
+  <text class="kpi-label" x="42" y="136">COMMITS</text>
+  <text class="kpi-val" x="42" y="160">120</text>
+  <text class="kpi-sub neg" x="42" y="176">-25% vs 2023</text>
+  <text class="kpi-label" x="241" y="136">ACTIVE DAYS</text>
+  <text class="kpi-val" x="241" y="160">45</text>
+  <text class="kpi-sub" x="241" y="176">12% of 2024</text>
+  <text class="kpi-label" x="440" y="136">LONGEST STREAK</text>
+  <text class="kpi-val" x="440" y="160">14 days</text>
+  <text class="kpi-sub" x="440" y="176">Dec 1 – Dec 14</text>
+  <text class="kpi-label" x="639" y="136">LINES CHANGED</text>
+  <text class="kpi-val-sm" x="639" y="159"><tspan class="pos">+9.5k</tspan><tspan class="kpi-sub"> / </tspan><tspan class="neg">-14.2k</tspan></text>
+  <text class="kpi-sub" x="639" y="176">88 files touched</text>
+  <text class="sec-title" x="28" y="206">ACTIVITY</text>
+  <text class="cal-lbl" x="734" y="206">commits a day</text>
+  <rect class="cal-4" x="689" y="197" width="10" height="10" rx="2"/>
+  <text class="cal-lbl" x="702" y="206">6–12</text>
+  <rect class="cal-3" x="650" y="197" width="10" height="10" rx="2"/>
+  <text class="cal-lbl" x="663" y="206">1–5</text>
+  <rect class="cal-0" x="623" y="197" width="10" height="10" rx="2"/>
+  <text class="cal-lbl" x="636" y="206">0</text>
+  <text class="cal-lbl" x="58" y="220">Jan</text>
+  <text class="cal-lbl" x="114" y="220">Feb</text>
+  <text class="cal-lbl" x="170" y="220">Mar</text>
+  <text class="cal-lbl" x="240" y="220">Apr</text>
+  <text class="cal-lbl" x="296" y="220">May</text>
+  <text class="cal-lbl" x="352" y="220">Jun</text>
+  <text class="cal-lbl" x="422" y="220">Jul</text>
+  <text class="cal-lbl" x="478" y="220">Aug</text>
+  <text class="cal-lbl" x="534" y="220">Sep</text>
+  <text class="cal-lbl" x="604" y="220">Oct</text>
+  <text class="cal-lbl" x="660" y="220">Nov</text>
+  <text class="cal-lbl" x="716" y="220">Dec</text>
+  <text class="cal-lbl" x="28" y="235">Mon</text>
+  <text class="cal-lbl" x="28" y="263">Wed</text>
+  <text class="cal-lbl" x="28" y="291">Fri</text>
+  <g>
+    <rect class="cal-3" x="58" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="58" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="72" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="86" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="100" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="114" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="128" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="142" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="156" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="170" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="184" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="198" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="212" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="226" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="240" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="254" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="268" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="282" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="296" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="310" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="324" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="338" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="352" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="366" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="380" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="394" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="408" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="422" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="436" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="450" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="464" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="478" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="492" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="506" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="520" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="534" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="548" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="562" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="576" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="590" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="604" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="618" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="632" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="646" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="660" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="674" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="688" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="702" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="716" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="730" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="744" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="758" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="240" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="254" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="268" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="282" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="296" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="772" y="310" width="11" height="11" rx="2"/>
+    <rect class="cal-0" x="786" y="226" width="11" height="11" rx="2"/>
+    <rect class="cal-4" x="786" y="240" width="11" height="11" rx="2"/>
+  </g>
+  <text class="sec-title" x="28" y="344">LANGUAGES</text>
+  <defs>
+    <clipPath id="lang-clip"><rect x="28" y="353" width="440" height="11" rx="5.5"/></clipPath>
+  </defs>
+  <g clip-path="url(#lang-clip)">
+    <rect class="track" x="28" y="353" width="440" height="11"/>
+    <rect x="28.00" y="353" width="244.20" height="11" fill="#3178c6"/>
+    <rect x="272.20" y="353" width="195.80" height="11" fill="#00ADD8"/>
+  </g>
+  <circle cx="32" cy="379" r="4" fill="#3178c6"/>
+  <text class="legend-txt" x="40" y="383">C++ &amp; &lt;&#34;T… <tspan class="legend-pct">55.5%</tspan></text>
+  <circle cx="142" cy="379" r="4" fill="#00ADD8"/>
+  <text class="legend-txt" x="150" y="383">Go <tspan class="legend-pct">44.5%</tspan></text>
+  <text class="sec-title" x="488" y="344">BY MONTH</text>
+  <text class="kpi-sub" x="812" y="344" text-anchor="end">Dec · 20</text>
+  <rect class="bar-active" x="492" y="364" width="18" height="32" rx="3"/>
+  <text class="cal-lbl" x="501" y="409" text-anchor="middle">J</text>
+  <rect class="bar-zero" x="519" y="394" width="18" height="2" rx="1"/>
+  <text class="cal-lbl" x="528" y="409" text-anchor="middle">F</text>
+  <rect class="bar-active" x="546" y="375" width="18" height="21" rx="3"/>
+  <text class="cal-lbl" x="555" y="409" text-anchor="middle">M</text>
+  <rect class="bar-active" x="573" y="385" width="18" height="11" rx="3"/>
+  <text class="cal-lbl" x="582" y="409" text-anchor="middle">A</text>
+  <rect class="bar-active" x="600" y="371" width="18" height="25" rx="3"/>
+  <text class="cal-lbl" x="609" y="409" text-anchor="middle">M</text>
+  <rect class="bar-active" x="627" y="379" width="18" height="17" rx="3"/>
+  <text class="cal-lbl" x="636" y="409" text-anchor="middle">J</text>
+  <rect class="bar-active" x="654" y="377" width="18" height="19" rx="3"/>
+  <text class="cal-lbl" x="663" y="409" text-anchor="middle">J</text>
+  <rect class="bar-active" x="681" y="373" width="18" height="23" rx="3"/>
+  <text class="cal-lbl" x="690" y="409" text-anchor="middle">A</text>
+  <rect class="bar-active" x="708" y="381" width="18" height="15" rx="3"/>
+  <text class="cal-lbl" x="717" y="409" text-anchor="middle">S</text>
+  <rect class="bar-active" x="735" y="367" width="18" height="29" rx="3"/>
+  <text class="cal-lbl" x="744" y="409" text-anchor="middle">O</text>
+  <rect class="bar-active" x="762" y="377" width="18" height="19" rx="3"/>
+  <text class="cal-lbl" x="771" y="409" text-anchor="middle">N</text>
+  <rect class="bar-peak" x="789" y="354" width="18" height="42" rx="3"/>
+  <text class="cal-lbl" x="798" y="409" text-anchor="middle">D</text>
+  <line class="divider" x1="28" y1="422" x2="812" y2="422"/>
+  <text class="sec-title" x="28" y="437">TOP PROJECTS</text>
+  <rect class="panel" x="28" y="445" width="254" height="44" rx="7"/>
+  <text class="proj-name" x="40" y="464">&lt;script&gt;alert(&#34;…</text>
+  <text class="proj-stat" x="270" y="464" text-anchor="end">60 · 50%</text>
+  <rect class="track" x="40" y="474" width="230" height="5" rx="2.5"/>
+  <rect class="proj-bar" x="40" y="474" width="115.00" height="5" rx="2.5"/>
+  <rect class="panel" x="293" y="445" width="254" height="44" rx="7"/>
+  <text class="proj-name" x="305" y="464">&#34;Quoted&#34; &amp; &#39;Sin…</text>
+  <text class="proj-stat" x="535" y="464" text-anchor="end">40 · 33.3%</text>
+  <rect class="track" x="305" y="474" width="230" height="5" rx="2.5"/>
+  <rect class="proj-bar" x="305" y="474" width="76.59" height="5" rx="2.5"/>
+  <rect class="panel" x="558" y="445" width="254" height="44" rx="7"/>
+  <text class="proj-name" x="570" y="464">third_project_w…</text>
+  <text class="proj-stat" x="800" y="464" text-anchor="end">20 · 16.7%</text>
+  <rect class="track" x="570" y="474" width="230" height="5" rx="2.5"/>
+  <rect class="proj-bar" x="570" y="474" width="38.41" height="5" rx="2.5"/>
+  <text class="footer" x="28" y="505">gitstories</text>
+  <text class="footer" x="812" y="505" text-anchor="end">Busiest day: Dec 31 (12 commits)</text>
+</svg>
