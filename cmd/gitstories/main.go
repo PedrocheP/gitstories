@@ -40,6 +40,9 @@ func (e *emailList) String() string     { return strings.Join(*e, ",") }
 func (e *emailList) Set(v string) error { *e = append(*e, v); return nil }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
+	if len(args) > 0 && args[0] == "card" {
+		return runCard(ctx, args[1:], stdout, stderr, now)
+	}
 	fs := flag.NewFlagSet("gitstories", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, txt.Usage) }
