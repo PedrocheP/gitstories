@@ -45,6 +45,7 @@ type Options struct {
 type Model struct {
 	r       stats.Report
 	opt     Options
+	lang    i18n.Text
 	txt     i18n.Stories
 	th      Theme
 	stories []story
@@ -79,6 +80,7 @@ func New(r stats.Report, opt Options) Model {
 	m := Model{
 		r:      r,
 		opt:    opt,
+		lang:   i18n.EN,
 		txt:    i18n.EN.Stories,
 		th:     th,
 		spring: harmonica.NewSpring(harmonica.FPS(fps), 6.0, 1.0), // critically damped: counters never overshoot
@@ -212,13 +214,14 @@ func (m Model) Render() string {
 	// Layout: progress bar, blank line, story, footer.
 	bodyH := h - 3
 	c := canvas{
-		r:   &m.r,
-		opt: &m.opt,
-		txt: &m.txt,
-		th:  m.th,
-		t:   m.pos,
-		w:   min(w-4, maxContentWidth),
-		h:   bodyH,
+		r:    &m.r,
+		opt:  &m.opt,
+		txt:  &m.txt,
+		lang: &m.lang,
+		th:   m.th,
+		t:    m.pos,
+		w:    min(w-4, maxContentWidth),
+		h:    bodyH,
 	}
 	body := m.stories[m.idx].render(c)
 	body = lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(body, c.w, bodyH))

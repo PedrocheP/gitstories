@@ -13,7 +13,15 @@ type Text struct {
 	SummaryTitle string
 	SummaryLines []string // fmt verbs, filled in order by cmd/gitstories
 	Personas     map[string]string
-	Stories      Stories
+	// PersonaTaglines is a short joke per persona; PersonaWhy is the sentence
+	// with the metric that earned it, keyed by stats.Metric* (fmt verbs).
+	PersonaTaglines map[string]string
+	PersonaWhy      map[string]string
+	MonthsShort     [12]string
+	MonthsLong      [12]string
+	WeekdaysShort   [7]string // Monday first
+	Stories         Stories
+	Card            Card
 }
 
 // Stories is the text of the full-screen stories (internal/tui).
@@ -23,10 +31,6 @@ type Stories struct {
 	AutoplayHelp string // footer with --autoplay
 	TooSmall     string // %d×%d wanted, %d×%d now
 	Thousands    string // thousands separator in big numbers
-
-	MonthsShort   [12]string
-	WeekdaysShort [7]string // Monday first
-	MonthsLong    [12]string
 
 	Intro   IntroStory
 	Commits CommitsStory
@@ -67,6 +71,9 @@ Flags:
                   git config is always included, and .mailmap is honoured
   --json          print the raw stats as JSON instead of the stories
   --version       print the version
+
+  gitstories card [path] [flags]   save your year as an SVG card
+                                   (gitstories card --help)
 `,
 	ErrNoGit:     "gitstories needs git: install it and make sure it is in your PATH.",
 	ErrNoIdent:   "I don't know which commits are yours: run `git config --global user.email you@example.com` or pass --email.",
@@ -80,24 +87,20 @@ Flags:
 		"  +%d / -%d lines",
 		"  persona: %s",
 	},
-	Personas: map[string]string{
-		"night_owl":       "Night Owl",
-		"early_bird":      "Early Bird",
-		"weekend_warrior": "Weekend Warrior",
-		"streak_machine":  "Streak Machine",
-		"code_surgeon":    "Code Surgeon",
-		"steady_shipper":  "Steady Shipper",
-	},
+	Personas:        personaNames,
+	PersonaTaglines: personaTaglines,
+	PersonaWhy:      personaWhy,
+	MonthsShort:     monthsShort,
+	MonthsLong: [12]string{"January", "February", "March", "April", "May", "June",
+		"July", "August", "September", "October", "November", "December"},
+	WeekdaysShort: weekdaysShort,
+	Card:          CardEN,
 	Stories: Stories{
 		KeysHelp:     "← back   → / space next   q quit",
 		KeysHelpLast: "← back   q quit",
 		AutoplayHelp: "autoplay   q quit",
 		TooSmall:     "Make the terminal at least %d×%d (now %d×%d).  q quits.",
 		Thousands:    ",",
-		MonthsShort:  [12]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
-		MonthsLong: [12]string{"January", "February", "March", "April", "May", "June",
-			"July", "August", "September", "October", "November", "December"},
-		WeekdaysShort: [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
 		Intro: IntroStory{
 			Title:    "%d",
 			Subtitle: "your year in git",
@@ -118,3 +121,33 @@ Flags:
 		},
 	},
 }
+
+// Shared by the stories and the card, so both always say the same.
+var (
+	personaNames = map[string]string{
+		"night_owl":       "Night Owl",
+		"early_bird":      "Early Bird",
+		"weekend_warrior": "Weekend Warrior",
+		"streak_machine":  "Streak Machine",
+		"code_surgeon":    "Code Surgeon",
+		"steady_shipper":  "Steady Shipper",
+	}
+	personaTaglines = map[string]string{
+		"night_owl":       "Shipping after midnight",
+		"early_bird":      "First commit before breakfast",
+		"weekend_warrior": "Building on Saturday and Sunday",
+		"streak_machine":  "Showing up day after day",
+		"code_surgeon":    "Deleting more than adding",
+		"steady_shipper":  "Consistent progress all year",
+	}
+	personaWhy = map[string]string{
+		"night_share":   "%d%% of commits between 22:00 and 05:00",
+		"morning_share": "%d%% of commits between 05:00 and 09:00",
+		"weekend_share": "%d%% of commits on weekends",
+		"streak_days":   "%s consecutive days of commits",
+		"delete_ratio":  "%d lines deleted per 100 added",
+		"commits":       "%s commits shipped",
+	}
+	monthsShort   = [12]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+	weekdaysShort = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+)

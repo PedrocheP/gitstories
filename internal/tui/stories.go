@@ -2,12 +2,12 @@ package tui
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/PedrocheP/gitstories/internal/heat"
 	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
@@ -17,6 +17,7 @@ type canvas struct {
 	r    *stats.Report
 	opt  *Options
 	txt  *i18n.Stories
+	lang *i18n.Text // shared text: months, weekdays, personas
 	th   Theme
 	t    float64 // animation progress of this story, 0 → 1
 	w, h int     // the area the story may use
@@ -59,7 +60,9 @@ func introStory(c canvas) string {
 		lines = append(lines, fmt.Sprintf(t.Active, c.hl(c.num(count(activeProjects(r), p))), c.hl(c.num(r.Scan.Projects))))
 	}
 	var who string
-	if c.t >= 0.8 && len(r.Identity) > 0 {
+	// Emails help you trust the numbers, but --autoplay is for recordings
+	// that get shared: leave them out there.
+	if c.t >= 0.8 && len(r.Identity) > 0 && !c.opt.Autoplay {
 		who = fg(c.th.Muted).Render(fmt.Sprintf(t.Identity, strings.Join(r.Identity, ", ")))
 	}
 	return stack(c.h,
@@ -110,7 +113,7 @@ func commitsStory(c canvas) string {
 
 	var month string
 	if m, n := busiestMonth(r); n > 0 {
-		month = fmt.Sprintf(t.BusiestMon, c.hl(c.txt.MonthsLong[m]), c.hl(c.num(n)))
+		month = fmt.Sprintf(t.BusiestMon, c.hl(c.lang.MonthsLong[m]), c.hl(c.num(n)))
 	}
 	return stack(c.h,
 		center(c.w, big+"\n"+unit),
@@ -134,45 +137,6 @@ func busiestMonth(r *stats.Report) (month, commits int) {
 // heatGlyphs draw calendar levels; the shape alone tells the level, so the
 // calendar still reads without colour (NO_COLOR, colour-blind users).
 var heatGlyphs = [5]string{"·", "░", "▒", "▓", "█"}
-
-// heatRanges splits the commit counts of active days into at most four
-// ranges by quartile, e.g. [1,1] [2,3] [4,6] [7,21]. Ranges never overlap,
-// so with few distinct counts there are fewer ranges.
-func heatRanges(cal []int) [][2]int {
-	var nz []int
-	for _, n := range cal {
-		if n > 0 {
-			nz = append(nz, n)
-		}
-	}
-	if len(nz) == 0 {
-		return nil
-	}
-	sort.Ints(nz)
-	var out [][2]int
-	lo := 1
-	for k := 1; k <= 4; k++ {
-		hi := nz[(k*len(nz)+3)/4-1]
-		if hi >= lo {
-			out = append(out, [2]int{lo, hi})
-			lo = hi + 1
-		}
-	}
-	return out
-}
-
-// heatLevel maps a day's commits to 0–4; the busiest range is always 4.
-func heatLevel(n int, ranges [][2]int) int {
-	if n <= 0 {
-		return 0
-	}
-	for i, rg := range ranges {
-		if n <= rg[1] {
-			return 4 - (len(ranges) - 1 - i)
-		}
-	}
-	return 4
-}
 
 func (c canvas) heatCell(level, width int) string {
 	// Wide cells are a glyph and a gap, like GitHub's spaced squares.
@@ -203,7 +167,7 @@ func calendar(c canvas, p float64) (cal, legend string) {
 	if c.w < labelW+cols {
 		return "", "" // too narrow to be readable: leave it out
 	}
-	ranges := heatRanges(r.Calendar)
+	ranges := heat.Ranges(r.Calendar)
 	shown := int(p*float64(cols) + 0.999)
 	muted := fg(c.th.Muted)
 
@@ -213,7 +177,7 @@ func calendar(c canvas, p float64) (cal, legend string) {
 	for m := range 12 {
 		d := time.Date(r.Year, time.Month(m+1), 1, 0, 0, 0, 0, time.UTC).YearDay() - 1
 		x := labelW + (offset+d)/7*cellW
-		name := []rune(c.txt.MonthsShort[m])
+		name := []rune(c.lang.MonthsShort[m])
 		if x < free || x+len(name) > len(head) {
 			continue
 		}
@@ -226,7 +190,7 @@ func calendar(c canvas, p float64) (cal, legend string) {
 		var b strings.Builder
 		label := ""
 		if wd%2 == 0 && wd < 6 { // Mon, Wed, Fri like GitHub
-			label = c.txt.WeekdaysShort[wd]
+			label = c.lang.WeekdaysShort[wd]
 		}
 		b.WriteString(muted.Render(fmt.Sprintf("%-*s", labelW, label)))
 		for col := range cols {
@@ -235,7 +199,7 @@ func calendar(c canvas, p float64) (cal, legend string) {
 			case i < 0 || i >= days || col >= shown:
 				b.WriteString(strings.Repeat(" ", cellW))
 			default:
-				b.WriteString(c.heatCell(heatLevel(r.Calendar[i], ranges), cellW))
+				b.WriteString(c.heatCell(heat.Level(r.Calendar[i], ranges), cellW))
 			}
 		}
 		rows = append(rows, strings.TrimRight(b.String(), " "))
@@ -245,10 +209,10 @@ func calendar(c canvas, p float64) (cal, legend string) {
 
 	parts := []string{c.heatCell(0, 1) + " " + muted.Render(c.txt.Commits.LegendNone)}
 	for i, rg := range ranges {
-		lv := 4 - (len(ranges) - 1 - i)
-		label := c.num(rg[0])
-		if rg[1] != rg[0] {
-			label += "–" + c.num(rg[1])
+		lv := heat.RangeLevel(i, ranges)
+		label := c.num(rg.Lo)
+		if rg.Hi != rg.Lo {
+			label += "–" + c.num(rg.Hi)
 		}
 		parts = append(parts, c.heatCell(lv, 1)+" "+label)
 	}

@@ -175,35 +175,17 @@ func TestStoryContent(t *testing.T) {
 	}
 }
 
+func TestAutoplayHidesEmails(t *testing.T) {
+	out := ansi.Strip(sized(newTest(sampleReport(), Options{Static: true, Autoplay: true}), 80, 24).Render())
+	if strings.Contains(out, "@") {
+		t.Fatalf("emails shown in a recording:\n%s", out)
+	}
+}
+
 func TestTooSmall(t *testing.T) {
 	out := ansi.Strip(sized(newTest(sampleReport(), Options{Static: true}), 70, 12).Render())
 	if !strings.Contains(out, "at least 60×20") || !strings.Contains(out, "now 70×12") {
 		t.Fatalf("got:\n%s", out)
-	}
-}
-
-func TestHeatRanges(t *testing.T) {
-	cases := []struct {
-		cal  []int
-		want [][2]int
-	}{
-		{nil, nil},
-		{[]int{0, 0}, nil},
-		{[]int{1, 1, 1}, [][2]int{{1, 1}}},
-		{[]int{0, 1, 2, 3, 4, 5, 6, 7, 8}, [][2]int{{1, 2}, {3, 4}, {5, 6}, {7, 8}}},
-		{[]int{1, 1, 1, 1, 1, 1, 9}, [][2]int{{1, 1}, {2, 9}}},
-	}
-	for _, c := range cases {
-		got := heatRanges(c.cal)
-		if fmt.Sprint(got) != fmt.Sprint(c.want) {
-			t.Errorf("heatRanges(%v) = %v, want %v", c.cal, got, c.want)
-		}
-	}
-	rg := [][2]int{{1, 1}, {2, 9}}
-	for n, want := range map[int]int{0: 0, 1: 3, 2: 4, 9: 4, 50: 4} {
-		if got := heatLevel(n, rg); got != want {
-			t.Errorf("heatLevel(%d) = %d, want %d", n, got, want)
-		}
 	}
 }
 

@@ -6,8 +6,8 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 |---|---|---|---|
 | F0 | Name, scope, repo | Claude Code (+ Gemini research) | done 2026-12-01 |
 | F1 | Stats engine + `--json` | Claude Code, Opus 5.5 high; review Gemini 4 Neon xhigh | done 2026-12-01 |
-| F2 | TUI stories | Claude Code | step 1/2 done (story system + 2 stories), waiting for OK |
-| F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | in progress |
+| F2 | TUI stories | Claude Code | step 1 approved 2026-12-03; step 2 (stories 3–11, Sonnet) todo |
+| F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | done 2026-12-03, merged into main |
 | F4 | GoReleaser, AUR, README, demo GIF | Gemini 4 Hydrogen via agy | todo |
 | F5 | Beta with friends, fixes | Claude Code | todo |
 | F6 | Launch | Pablo | todo |
@@ -41,7 +41,7 @@ revisit in F5 beta. `Words.Top` mixes English and Spanish stop words only.
 
 ## F2 · TUI stories — step 1: story system (2026-12-03)
 
-Branch `feat/tui` (from `main` after merging F1). Not committed yet.
+Branch `feat/tui` (from `main` after merging F1; `main` with F3 merged back in). Approved 2026-12-03.
 
 - `internal/tui`: Bubble Tea **v2** + lipgloss v2 + harmonica. Reads only a
   `stats.Report` (plus the scanned folder, for display).
@@ -73,8 +73,35 @@ Branch `feat/tui` (from `main` after merging F1). Not committed yet.
   `internal/tui/testdata/TestScreens/` (80×24, 120×40, 200×60); every story ×
   10 sizes × 5 animation points stays inside the terminal; keys (teatest),
   autoplay ends by itself, animation settles and stops ticking, stale frames
-  ignored, theme loading (new/old Omarchy, broken file, none).
+  ignored, theme loading (new/old Omarchy, broken file, none), emails hidden
+  with `--autoplay` (recordings get shared).
   Smoke test on real data in a pty (80×24, `--autoplay`): exits 0 after 10 s.
 
 Step 2 (Sonnet): stories 3–11 + summary, following `buildStories` in
 `internal/tui/stories.go`: add one `story{id, render}` per SCOPE item.
+
+## F3 · SVG card (2026-12-03)
+
+Built by Gemini Orchestrator (Neon) via `agy --mode accept-edits` in worktree
+`../gitstories-svg-card` (branch `feat/svg-card`), reviewed by Claude Code,
+merged into `main` (267871b).
+
+- `gitstories card [path] [-o FILE|-] [--show-repos] [--input FILE|-]`
+  (+ `--year`, `--email` when scanning). Default file `gitstories-<year>.svg`.
+- 840×440 (840×516 with `--show-repos`), light/dark via
+  `prefers-color-scheme`, no script/external resources (works in an `<img>`
+  on GitHub). Persona with the metric that earned it, KPIs, calendar,
+  languages, months, busiest day, vs last year.
+- Privacy: never reads emails, commit words or the biggest commit; project
+  names only with `--show-repos` (top 3). Tested.
+- Review changes: calendar legend shows the commit range of each shade
+  (`0 · 1–2 · 3–5 · 6–19 · 20–93 commits a day`), computed by the new
+  `internal/heat` package that the TUI uses too; `--input` with `--year` or
+  `--email` is an error instead of silently ignoring them.
+- Shared text: persona names, taglines, "why" sentences, month and weekday
+  names live once in `i18n.Text`; the card's strings are `i18n.EN.Card`.
+- agy note: in `--mode accept-edits` headless, any shell command not in
+  `permissions.allow` ends the run. Pass `--settings` with an allow-list
+  (go, gofmt, read-only tools, git status/diff/log/show; never commit/push).
+- Known: `gitstories card` is always the subcommand; to scan a folder named
+  `card`, write `gitstories ./card`.
