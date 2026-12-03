@@ -1,0 +1,188 @@
+package tui
+
+import (
+	"bufio"
+	"image/color"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+)
+
+// Theme is the handful of colours the stories use. Every field is set.
+type Theme struct {
+	Name    string // "omarchy" or "ansi", for tests and debugging
+	Text    color.Color
+	Muted   color.Color // hints, labels, empty calendar days
+	Accent  color.Color // progress bar, highlights
+	Number  color.Color // big numbers
+	Good    color.Color
+	Bad     color.Color
+	Heat    [5]color.Color // calendar levels: 0 = no commits … 4 = most
+	BoldTop bool           // ANSI has too few shades: make the top level bold
+}
+
+// ANSITheme uses the 16 terminal colours, so it follows whatever palette the
+// terminal has (which on most setups already is the user's theme).
+func ANSITheme() Theme {
+	green := lipgloss.Color("2")
+	return Theme{
+		Name:    "ansi",
+		Text:    lipgloss.NoColor{},
+		Muted:   lipgloss.Color("8"),
+		Accent:  lipgloss.Color("4"),
+		Number:  lipgloss.Color("5"),
+		Good:    green,
+		Bad:     lipgloss.Color("1"),
+		Heat:    [5]color.Color{lipgloss.Color("8"), green, green, green, lipgloss.Color("10")},
+		BoldTop: true,
+	}
+}
+
+// LoadTheme returns the current Omarchy theme when there is one, else the
+// ANSI theme. getenv is os.Getenv outside tests.
+func LoadTheme(getenv func(string) string) Theme {
+	for _, path := range omarchyThemeFiles(getenv) {
+		if kv, err := readFlatTOML(path); err == nil {
+			if th, ok := themeFromOmarchy(kv); ok {
+				return th
+			}
+		}
+	}
+	return ANSITheme()
+}
+
+// omarchyThemeFiles lists where Omarchy keeps the active theme's colours:
+// recent releases under $XDG_STATE_HOME, older ones under ~/.config. Older
+// themes have no colors.toml, only alacritty.toml.
+func omarchyThemeFiles(getenv func(string) string) []string {
+	home := getenv("HOME")
+	if home == "" {
+		return nil
+	}
+	state := getenv("XDG_STATE_HOME")
+	if state == "" {
+		state = filepath.Join(home, ".local", "state")
+	}
+	config := getenv("XDG_CONFIG_HOME")
+	if config == "" {
+		config = filepath.Join(home, ".config")
+	}
+	var out []string
+	for _, dir := range []string{
+		filepath.Join(state, "omarchy", "current", "theme"),
+		filepath.Join(config, "omarchy", "current", "theme"),
+	} {
+		out = append(out, filepath.Join(dir, "colors.toml"), filepath.Join(dir, "alacritty.toml"))
+	}
+	return out
+}
+
+// readFlatTOML reads `key = "value"` lines, prefixing keys with the current
+// [section] ("colors.normal.red"). Enough for theme files; no dependency.
+func readFlatTOML(path string) (map[string]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	kv := map[string]string{}
+	section := ""
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || line[0] == '#' {
+			continue
+		}
+		if line[0] == '[' {
+			section = strings.Trim(line, "[] ")
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if i := strings.Index(v, "#"); i >= 0 && !strings.HasPrefix(v, "\"#") && !strings.HasPrefix(v, "'#") {
+			v = strings.TrimSpace(v[:i])
+		}
+		v = strings.Trim(v, `"'`)
+		if section != "" {
+			k = section + "." + k
+		}
+		kv[k] = v
+	}
+	return kv, sc.Err()
+}
+
+// themeFromOmarchy maps colors.toml keys (or alacritty.toml's) to a Theme.
+func themeFromOmarchy(kv map[string]string) (Theme, bool) {
+	get := func(keys ...string) (color.Color, bool) {
+		for _, k := range keys {
+			if v, ok := kv[k]; ok && isHex(v) {
+				return lipgloss.Color(normHex(v)), true
+			}
+		}
+		return nil, false
+	}
+	fg, ok1 := get("foreground", "colors.primary.foreground")
+	bg, ok2 := get("background", "colors.primary.background")
+	green, ok3 := get("green", "colors.normal.green")
+	if !ok1 || !ok2 || !ok3 {
+		return Theme{}, false
+	}
+	or := func(fallback color.Color, keys ...string) color.Color {
+		if c, ok := get(keys...); ok {
+			return c
+		}
+		return fallback
+	}
+	blue := or(fg, "blue", "colors.normal.blue")
+	magenta := or(fg, "magenta", "colors.normal.magenta")
+	muted := or(lipgloss.Color("8"), "muted", "dark_foreground", "colors.bright.black")
+	heat := lipgloss.Blend1D(5, bg, green)
+	// Level 0 is "no commits": readable on the background, not invisible.
+	th := Theme{
+		Name:   "omarchy",
+		Text:   fg,
+		Muted:  muted,
+		Accent: blue,
+		Number: magenta,
+		Good:   green,
+		Bad:    or(fg, "red", "colors.normal.red"),
+		Heat:   [5]color.Color{muted, heat[1], heat[2], heat[3], heat[4]},
+	}
+	// A theme's accent is often a quiet grey; only use it when it has colour.
+	if a, ok := get("accent"); ok && saturated(a) {
+		th.Accent = a
+	}
+	return th, true
+}
+
+func normHex(v string) string {
+	if strings.HasPrefix(v, "0x") {
+		return "#" + v[2:]
+	}
+	return v
+}
+
+func isHex(v string) bool {
+	v = normHex(v)
+	if len(v) != 7 || v[0] != '#' {
+		return false
+	}
+	for _, c := range v[1:] {
+		if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
+			return false
+		}
+	}
+	return true
+}
+
+func saturated(c color.Color) bool {
+	r, g, b, _ := c.RGBA()
+	hi, lo := max(r, g, b), min(r, g, b)
+	return hi > 0 && float64(hi-lo)/float64(hi) > 0.25
+}

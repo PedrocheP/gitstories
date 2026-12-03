@@ -13,6 +13,45 @@ type Text struct {
 	SummaryTitle string
 	SummaryLines []string // fmt verbs, filled in order by cmd/gitstories
 	Personas     map[string]string
+	Stories      Stories
+}
+
+// Stories is the text of the full-screen stories (internal/tui).
+type Stories struct {
+	KeysHelp     string // footer on every story but the last
+	KeysHelpLast string // footer on the last story
+	AutoplayHelp string // footer with --autoplay
+	TooSmall     string // %d×%d wanted, %d×%d now
+	Thousands    string // thousands separator in big numbers
+
+	MonthsShort   [12]string
+	WeekdaysShort [7]string // Monday first
+	MonthsLong    [12]string
+
+	Intro   IntroStory
+	Commits CommitsStory
+}
+
+// IntroStory is story 1.
+type IntroStory struct {
+	Title    string // year
+	Subtitle string
+	Scanned  string // repos found, projects after grouping clones
+	Clones   string // shown only when clones were grouped: repos − projects
+	Active   string // projects with your commits this year, of all projects
+	Identity string // the emails that count as you
+}
+
+// CommitsStory is story 2.
+type CommitsStory struct {
+	Unit        string // after the big number, %d = year
+	UnitOne     string
+	ActiveDays  string // %s active days, %s percent, %d days in the year
+	PerDay      string // average commits on an active day
+	BusiestMon  string // %s month name, %s commits
+	LegendNone  string
+	LegendUnit  string // after the ranges, e.g. "commits a day"
+	CalendarWhy string // one line that says how to read the calendar
 }
 
 // EN is English.
@@ -34,7 +73,7 @@ Flags:
 	ErrBadYear:   "--year must be a year like 2026.",
 	Warning:      "warning: skipped %s",
 	NoCommits:    "No commits by %s in %d under %s.",
-	SummaryTitle: "Your %d in git (stories coming soon; try --json)",
+	SummaryTitle: "Your %d in git",
 	SummaryLines: []string{
 		"  %d commits on %d days, across %d projects (%d repos scanned)",
 		"  longest streak: %d days",
@@ -48,5 +87,34 @@ Flags:
 		"streak_machine":  "Streak Machine",
 		"code_surgeon":    "Code Surgeon",
 		"steady_shipper":  "Steady Shipper",
+	},
+	Stories: Stories{
+		KeysHelp:     "← back   → / space next   q quit",
+		KeysHelpLast: "← back   q quit",
+		AutoplayHelp: "autoplay   q quit",
+		TooSmall:     "Make the terminal at least %d×%d (now %d×%d).  q quits.",
+		Thousands:    ",",
+		MonthsShort:  [12]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
+		MonthsLong: [12]string{"January", "February", "March", "April", "May", "June",
+			"July", "August", "September", "October", "November", "December"},
+		WeekdaysShort: [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+		Intro: IntroStory{
+			Title:    "%d",
+			Subtitle: "your year in git",
+			Scanned:  "I found %s git repositories under %s",
+			Clones:   "and merged %s clones and forks of the same code, so each project counts once.",
+			Active:   "You committed to %s of %s projects this year.",
+			Identity: "Commits by: %s",
+		},
+		Commits: CommitsStory{
+			Unit:        "commits in %d",
+			UnitOne:     "commit in %d",
+			ActiveDays:  "on %s active days: %s%% of the %d days in the year",
+			PerDay:      "%s commits on a typical active day (average)",
+			BusiestMon:  "Busiest month: %s, with %s commits",
+			LegendNone:  "none",
+			LegendUnit:  "commits a day",
+			CalendarWhy: "Each square is one day; darker means more commits that day.",
+		},
 	},
 }

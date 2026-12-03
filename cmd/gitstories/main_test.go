@@ -56,3 +56,36 @@ func TestBadArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayPath(t *testing.T) {
+	home := filepath.FromSlash("/home/me")
+	for in, want := range map[string]string{
+		"/home/me":          "~",
+		"/home/me/Projects": filepath.FromSlash("~/Projects"),
+		"/home/meh/x":       filepath.FromSlash("/home/meh/x"),
+		"/srv/code":         filepath.FromSlash("/srv/code"),
+	} {
+		if got := displayPath(filepath.FromSlash(in), home); got != want {
+			t.Errorf("displayPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Piped output (not a terminal) gets the plain summary, never the stories.
+func TestPipedOutputIsPlainText(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	root := t.TempDir()
+	r := testrepo.Init(t, filepath.Join(root, "a"))
+	r.Commit("me@x.io", "2026-04-01T10:00:00Z", "feat: hello", map[string]string{"a.go": "a\n"})
+
+	var out, errb bytes.Buffer
+	code := run(context.Background(), []string{root, "--email", "me@x.io", "--year=2026", "--autoplay"},
+		&out, &errb, time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC))
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if s := out.String(); !strings.HasPrefix(s, "Your 2026 in git\n") || strings.Contains(s, "\x1b") {
+		t.Fatalf("stdout = %q", s)
+	}
+}

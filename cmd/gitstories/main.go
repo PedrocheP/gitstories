@@ -10,13 +10,17 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/term"
 
 	"github.com/PedrocheP/gitstories/internal/collect"
 	"github.com/PedrocheP/gitstories/internal/gitlog"
 	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
+	"github.com/PedrocheP/gitstories/internal/tui"
 )
 
 // version is set by the release build (-ldflags "-X main.version=…").
@@ -42,6 +46,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	year := fs.Int("year", now.Year(), "")
 	asJSON := fs.Bool("json", false, "")
 	showVersion := fs.Bool("version", false, "")
+	autoplay := fs.Bool("autoplay", false, "")
 	var emails emailList
 	fs.Var(&emails, "email", "")
 
@@ -108,11 +113,43 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		}
 		return 0
 	}
-	printSummary(stdout, r, root)
+	if r.Totals.Commits == 0 || !isTerminal(stdout) {
+		printSummary(stdout, r, root)
+		return 0
+	}
+	theme := tui.LoadTheme(os.Getenv)
+	opt := tui.Options{Root: displayPath(root, os.Getenv("HOME")), Autoplay: *autoplay, Theme: &theme}
+	if err := tui.Run(ctx, r, opt); err != nil {
+		fmt.Fprintln(stderr, "gitstories:", err)
+		return 1
+	}
 	return 0
 }
 
-// printSummary is a plain-text stand-in until the stories (F2) exist.
+// isTerminal says whether the stories can be shown on w; piped output gets
+// the plain-text summary instead.
+func isTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(f.Fd())
+}
+
+// displayPath is root as a person reads it: absolute, with ~ for home.
+func displayPath(root, home string) string {
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	if home != "" {
+		if rel, err := filepath.Rel(home, root); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
+			if rel == "." {
+				return "~"
+			}
+			return "~" + string(filepath.Separator) + rel
+		}
+	}
+	return root
+}
+
+// printSummary is the plain-text output when stdout is not a terminal.
 func printSummary(w io.Writer, r stats.Report, root string) {
 	if r.Totals.Commits == 0 {
 		fmt.Fprintf(w, txt.NoCommits+"\n", strings.Join(r.Identity, ", "), r.Year, root)
