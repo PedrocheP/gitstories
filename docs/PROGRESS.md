@@ -9,7 +9,7 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 | F2 | TUI stories | Claude Code | step 1 approved 2026-12-03; step 2 (stories 3–11) approved 2026-12-08 → F2 done |
 | F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | done 2026-12-03, merged into main |
 | F4 | GoReleaser, AUR, README, demo GIF | Gemini via agy; reviewed by Claude Code | done 2026-12-08 |
-| F5 | Beta with friends, fixes | Claude Code | todo |
+| F5 | Beta with friends, fixes | Claude Code | review fixes merged 2026-12-08; beta Fri 12-11 |
 | F6 | Launch | Pablo | todo |
 
 ## F1 · Stats engine (2026-12-01)
@@ -191,3 +191,31 @@ Branch `feat/release` (worktree `../gitstories-release`).
   generated with Nano Banana.
 - **Still open for the tag:** fill the two sha256 in `packaging/aur/PKGBUILD`
   from `checksums.txt` after `v1.0.0`, then `makepkg --printsrcinfo > .SRCINFO`.
+
+## F5 · Review fixes (2026-12-08)
+
+Cross-review by Gemini 4 Neon xhigh (read-only) on `main`: 15 findings. Claude
+Code checked each against the code and fixed the real, relevant ones with 5
+subagents in separate worktrees (merged via `fix/review`):
+
+- **Intro counts:** `Scan.Projects` is now every project found (clone groups),
+  active or not; the intro no longer says "merged N clones" for inactive repos.
+  The plain-text summary counts active projects (`len(r.Projects)`).
+- **Terminal safety:** repo paths, emails, git stderr and the saved path go
+  through `clean()` (TUI) / `safe()`, `safeErr()` (`cmd/gitstories/safe.go`).
+  `--json` is machine output and is not filtered.
+- **Delete-only year:** "N lines deleted, none added" instead of an invented ratio.
+- **.mailmap 4-field entries** no longer hide your commits: `gitlog.Log` selects
+  by raw or mapped email in one pass, then numstat for the chosen commits in a
+  second (two git processes per repo). Commits authored directly as the mapped
+  address count; other people mapped onto it do not. Same totals as before on
+  the real ~/Projects (263 commits), ~10 % slower on a 120k-commit synthetic repo.
+- **Omarchy theme:** inline `#` comments in colors.toml / alacritty.toml.
+- **Small:** zero-line biggest commit, `1000k` -> `1M`, repos under `pkg/`.
+- **First-run clarity:** no repos vs no commits messages with the next command,
+  `No such folder`, `--help` examples and `--autoplay`, intro hint when only 1-2
+  repos are found, README Quick start and "Not seeing your commits?".
+- **Left for v1.1:** #6 several user.email with includeIf, #7 root-commit walk on
+  huge repos, #9 years 1970/71, #10 partial-clone detection, #11 shallow memory,
+  #14 Windows displayPath and `--` as flag value. GitHub data (opt-in) is noted
+  in docs/SCOPE.md.
