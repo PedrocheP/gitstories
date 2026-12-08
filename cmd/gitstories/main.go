@@ -89,6 +89,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	if len(positional) == 1 {
 		root = positional[0]
 	}
+	if msg := checkRoot(root); msg != "" {
+		fmt.Fprintln(stderr, msg)
+		return 1
+	}
 
 	res, err := collect.Run(ctx, collect.Options{Root: root, Year: *year, Emails: emails})
 	for _, w := range res.Warnings {
@@ -155,7 +159,7 @@ func displayPath(root, home string) string {
 // printSummary is the plain-text output when stdout is not a terminal.
 func printSummary(w io.Writer, r stats.Report, root string) {
 	if r.Totals.Commits == 0 {
-		fmt.Fprintf(w, txt.NoCommits+"\n", safe(strings.Join(r.Identity, ", ")), r.Year, safe(root))
+		printNothingFound(w, r, root)
 		return
 	}
 	fmt.Fprintf(w, txt.SummaryTitle+"\n", r.Year)

@@ -79,6 +79,13 @@ Flags:
   -o FILE         output SVG file (default: gitstories-<year>.svg; "-" for stdout)
   --show-repos    include top 3 project names on the card
   --input FILE    read a Report JSON (from gitstories --json) instead of scanning ("-" for stdin)
+
+Without a path, only the current folder is scanned.
+
+Examples:
+  gitstories card ~/Projects -o card.svg
+  gitstories card ~/Projects --year 2025
+  gitstories card ~/Projects --email me@work.com
 `,
 	WroteCard:        "wrote %s",
 	ErrBadSchema:     "unsupported report schema_version %d (expected %d)",

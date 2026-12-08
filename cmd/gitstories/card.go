@@ -87,6 +87,10 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		if len(positional) == 1 {
 			root = positional[0]
 		}
+		if msg := checkRoot(root); msg != "" {
+			fmt.Fprintln(stderr, msg)
+			return 1
+		}
 
 		res, err := collect.Run(ctx, collect.Options{Root: root, Year: *year, Emails: emails})
 		for _, w := range res.Warnings {

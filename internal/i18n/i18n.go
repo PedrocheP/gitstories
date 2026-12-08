@@ -9,10 +9,18 @@ type Text struct {
 	ErrNoIdent   string
 	ErrBadYear   string
 	Warning      string
-	NoCommits    string
-	SummaryTitle string
-	SummaryLines []string // fmt verbs, filled in order by cmd/gitstories
-	Personas     map[string]string
+	ErrNoFolder  string // %s the path
+	ErrNotFolder string // %s the path
+	// NoRepos* say that nothing was found to scan (%s the folder).
+	NoRepos       string   // when no common code folder exists
+	NoReposHead   string   // before the list of existing code folders
+	NoReposCmd    string   // one ready-to-run command, %s the folder
+	NoCommits     string   // %d repos, %s folder, %s emails, %d year
+	NoCommitsOne  string   // same, for a single repo
+	NoCommitsTips []string // hints; the last one has %d, the year before
+	SummaryTitle  string
+	SummaryLines  []string // fmt verbs, filled in order by cmd/gitstories
+	Personas      map[string]string
 	// PersonaTaglines is a short joke per persona; PersonaWhy is the sentence
 	// with the metric that earned it, keyed by stats.Metric* (fmt verbs).
 	PersonaTaglines map[string]string
@@ -54,6 +62,8 @@ type IntroStory struct {
 	Clones   string // shown only when clones were grouped: repos − projects
 	Active   string // projects with your commits this year, of all projects
 	Identity string // the emails that count as you
+	FewRepos string // %s how many, %s folder: hint when only 2 repos were found
+	FewOne   string // %s folder: same, for a single repo
 }
 
 // CommitsStory is story 2.
@@ -186,7 +196,17 @@ Flags:
   --email ADDR    also count commits by ADDR (repeatable); user.email from
                   git config is always included, and .mailmap is honoured
   --json          print the raw stats as JSON instead of the stories
+  --autoplay      advance the stories by themselves (for recordings);
+                  hides your emails on the first story
   --version       print the version
+
+Without a path, only the current folder is scanned.
+
+Examples:
+  gitstories ~/Projects
+  gitstories ~/Projects --year 2025
+  gitstories ~/Projects --email me@work.com
+  gitstories card ~/Projects -o card.svg
 
   gitstories card [path] [flags]   save your year as an SVG card
                                    (gitstories card --help)
@@ -195,7 +215,18 @@ Flags:
 	ErrNoIdent:   "I don't know which commits are yours: run `git config --global user.email you@example.com` or pass --email.",
 	ErrBadYear:   "--year must be a year like 2026.",
 	Warning:      "warning: skipped %s",
-	NoCommits:    "No commits by %s in %d under %s.",
+	ErrNoFolder:  "No such folder: %s",
+	ErrNotFolder: "%s is a file, not a folder",
+	NoRepos:      "No git repositories found under %s. Point gitstories at the folder where you keep your code, for example: gitstories ~/Projects",
+	NoReposHead:  "No git repositories found under %s. Point gitstories at the folder where you keep your code, for example:",
+	NoReposCmd:   "  gitstories %s",
+	NoCommits:    "Found %d repositories under %s, but none have commits by %s in %d.",
+	NoCommitsOne: "Found 1 repository under %s, but it has no commits by %s in %d.",
+	NoCommitsTips: []string{
+		"  - Your git email is shown by `git config user.email`.",
+		"  - Add other addresses with --email you@other.com.",
+		"  - Try another year with --year %d.",
+	},
 	SummaryTitle: "Your %d in git",
 	SummaryLines: []string{
 		"  %d commits on %d days, across %d projects (%d repos scanned)",
@@ -225,6 +256,8 @@ Flags:
 			Clones:   "and merged %s clones and forks of the same code, so each project counts once.",
 			Active:   "You committed to %s of %s projects this year.",
 			Identity: "Commits by: %s",
+			FewRepos: "Only %s repos found in %s. Have more? Run: gitstories ~/Projects",
+			FewOne:   "Only 1 repo found in %s. Have more? Run: gitstories ~/Projects",
 		},
 		Commits: CommitsStory{
 			Unit:        "commits in %d",

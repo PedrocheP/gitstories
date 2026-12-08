@@ -64,7 +64,7 @@ func TestHostileTextIsHarmlessCLI(t *testing.T) {
 	if code := run(ctx, []string{root, "--email", "me@x.io", "--email", evil, "--year=2026"}, &out, &errb, now); code != 0 {
 		t.Fatalf("exit %d: %q", code, errb.String())
 	}
-	if !strings.Contains(errb.String(), "warning: skipped") || !strings.Contains(out.String(), "No commits") {
+	if !strings.Contains(errb.String(), "warning: skipped") || !strings.Contains(out.String(), "no commits by") {
 		t.Fatalf("setup did not reach the warning and the no-commits message: %q %q", out.String(), errb.String())
 	}
 	assertHarmless(t, "no commits + warning", &out, &errb)

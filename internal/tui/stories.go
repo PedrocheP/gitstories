@@ -95,12 +95,34 @@ func introStory(c canvas) string {
 	if c.t >= 0.8 && len(r.Identity) > 0 && !c.opt.Autoplay {
 		who = fg(c.th.Muted).Render(fmt.Sprintf(t.Identity, clean(strings.Join(r.Identity, ", "))))
 	}
+	// With only one or two repos found, the likely mistake is the folder:
+	// say how to point at a bigger one. Last block, so it is the first to
+	// go when the terminal is short.
+	var few string
+	if c.t >= 0.8 && r.Scan.Repos >= 1 && r.Scan.Repos <= 2 {
+		root := clean(c.opt.Root)
+		if r.Scan.Repos == 1 {
+			few = fmt.Sprintf(t.FewOne, root)
+		} else {
+			few = fmt.Sprintf(t.FewRepos, c.num(r.Scan.Repos), root)
+		}
+		few = fg(c.th.Muted).Render(few)
+	}
 	return stack(c.h,
 		center(c.w, year),
 		center(c.w, sub),
 		center(c.w, strings.Join(lines, "\n")),
 		center(c.w, who),
+		centerIf(c.w, few),
 	)
+}
+
+// centerIf is center, but an empty s stays empty so stack leaves it out.
+func centerIf(w int, s string) string {
+	if s == "" {
+		return ""
+	}
+	return center(w, s)
 }
 
 // activeProjects is how many projects had your commits this year.
