@@ -60,7 +60,7 @@ type Report struct {
 type Scan struct {
 	Repos            int `json:"repos"`              // distinct repositories found (worktrees count once)
 	ReposWithCommits int `json:"repos_with_commits"` // of those, how many had your commits this year
-	Projects         int `json:"projects"`           // clones/forks grouped into one project
+	Projects         int `json:"projects"`           // every project found (clones/forks grouped into one), active this year or not
 }
 
 // Totals are the headline numbers of the year.
