@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -110,8 +111,10 @@ func Inspect(ctx context.Context, dir string) (Info, error) {
 	if len(lines) != 2 {
 		return info, fmt.Errorf("unexpected rev-parse output %q", out)
 	}
-	info.CommonDir = filepath.Clean(lines[0])
-	info.Shallow = lines[1] == "true"
+	// git prints forward slashes on Windows too ("C:/x/.git"); make it a
+	// native path. Compare common dirs with PathKey or os.SameFile.
+	info.CommonDir = filepath.Clean(filepath.FromSlash(strings.TrimSuffix(lines[0], "\r")))
+	info.Shallow = strings.TrimSpace(lines[1]) == "true"
 	if fi, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
 		info.Main = fi.IsDir()
 	}
@@ -143,6 +146,31 @@ func Inspect(ctx context.Context, dir string) (Info, error) {
 		}
 	}
 	return info, nil
+}
+
+// PathKey is p as a map key that does not depend on who spelt it: git
+// writes "C:/x/.git" where Go writes `C:\x\.git`, and either may end with a
+// separator or hold "." and ".." elements. Keys use forward slashes. On
+// Windows backslashes count as separators and the drive letter is
+// upper-cased; the rest keeps its case, because only the file system knows
+// whether case matters (use os.SameFile when the path exists).
+func PathKey(p string) string { return pathKey(p, filepath.Separator == '\\') }
+
+func pathKey(p string, windows bool) string {
+	if !windows {
+		return path.Clean(p)
+	}
+	p = strings.ReplaceAll(p, `\`, "/")
+	p = strings.TrimPrefix(p, "//?/") // extended-length prefix: //?/C:/x is C:/x
+	unc := strings.HasPrefix(p, "//") && !strings.HasPrefix(p, "///")
+	if len(p) >= 2 && p[1] == ':' && ('a' <= p[0] && p[0] <= 'z') {
+		p = string(p[0]-'a'+'A') + p[1:]
+	}
+	p = path.Clean(p)
+	if unc { // path.Clean squeezes the leading "//" of //server/share
+		p = "/" + p
+	}
+	return p
 }
 
 // Roots returns the root commits of a repository, used to recognise forks of

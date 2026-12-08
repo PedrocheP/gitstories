@@ -59,14 +59,58 @@ func TestBadArgs(t *testing.T) {
 
 func TestDisplayPath(t *testing.T) {
 	home := filepath.FromSlash("/home/me")
+	// abs is what an absolute Unix path becomes here: on Windows it gains the
+	// current drive (`C:\srv\code`).
+	abs := func(p string) string {
+		a, err := filepath.Abs(filepath.FromSlash(p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
 	for in, want := range map[string]string{
-		"/home/me":          "~",
-		"/home/me/Projects": filepath.FromSlash("~/Projects"),
-		"/home/meh/x":       filepath.FromSlash("/home/meh/x"),
-		"/srv/code":         filepath.FromSlash("/srv/code"),
+		"/home/me":            "~",
+		"/home/me/":           "~",
+		"/home/me/Projects":   filepath.FromSlash("~/Projects"),
+		"/home/me/..dotdot/x": filepath.FromSlash("~/..dotdot/x"),
+		"/home/me/a/../b":     filepath.FromSlash("~/b"),
+		"/home/meh/x":         abs("/home/meh/x"),
+		"/home/other":         abs("/home/other"), // Rel gives "../other": not "~/../other"
+		"/home":               abs("/home"),       // Rel gives "..": not "~/.."
+		"/srv/code":           abs("/srv/code"),
 	} {
 		if got := displayPath(filepath.FromSlash(in), home); got != want {
 			t.Errorf("displayPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := displayPath(filepath.FromSlash("/srv/code"), ""); got != abs("/srv/code") {
+		t.Errorf("no home: %q", got)
+	}
+}
+
+// isOutside must work with the separator filepath.Rel uses on each system;
+// a hard-coded "../" let `..\other` through on Windows as `~\..\other`.
+func TestIsOutside(t *testing.T) {
+	for _, tc := range []struct {
+		rel  string
+		sep  byte
+		want bool
+	}{
+		{"..", '/', true},
+		{"../other", '/', true},
+		{"../../x", '/', true},
+		{"Projects", '/', false},
+		{"..config", '/', false},
+		{".", '/', false},
+		{"..", '\\', true},
+		{`..\other`, '\\', true},
+		{`..\..\x`, '\\', true},
+		{`Projects\x`, '\\', false},
+		{`..config\x`, '\\', false},
+		{"../other", '\\', false}, // Rel on Windows never answers with "/"
+	} {
+		if got := isOutside(tc.rel, tc.sep); got != tc.want {
+			t.Errorf("isOutside(%q, %q) = %v, want %v", tc.rel, tc.sep, got, tc.want)
 		}
 	}
 }

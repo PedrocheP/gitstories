@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,21 @@ import (
 // evil is text a folder name, a user.email or git's stderr could carry: it
 // clears the screen, rings the bell and opens an 8-bit CSI.
 const evil = "e\x1b[2Jv\x07il\u009bx"
+
+// evilName is evil as a file or folder name. Windows refuses control
+// characters below 0x20 in names, so there only the 8-bit CSI (U+009B) is
+// left; the other systems take evil as it is.
+func evilName() string {
+	if runtime.GOOS != "windows" {
+		return evil
+	}
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 {
+			return -1
+		}
+		return r
+	}, evil)
+}
 
 func assertHarmless(t *testing.T, what string, outs ...*bytes.Buffer) {
 	t.Helper()
@@ -45,14 +61,14 @@ func TestHostileTextIsHarmlessCLI(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	now := time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)
 	ctx := context.Background()
-	root := filepath.Join(t.TempDir(), evil)
+	root := filepath.Join(t.TempDir(), evilName())
 
 	// A repo with only an old commit (so the "no commits" message prints the
 	// folder and the emails) and a broken one (so a warning prints its path
 	// and git's stderr, which echoes the bad gitdir).
 	old := testrepo.Init(t, filepath.Join(root, "old"))
 	old.Commit("me@x.io", "2020-04-01T10:00:00Z", "old", map[string]string{"a.go": "a\n"})
-	bad := filepath.Join(root, "bad"+evil)
+	bad := filepath.Join(root, "bad"+evilName())
 	if err := os.MkdirAll(bad, 0o755); err != nil {
 		t.Fatal(err)
 	}

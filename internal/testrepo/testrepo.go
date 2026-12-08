@@ -79,6 +79,13 @@ func (r *Repo) Commit(email, date, msg string, files map[string]string) string {
 	return r.Git("rev-parse", "HEAD")
 }
 
+// FileURL is dir as a file:// URL git accepts on every system:
+// "file:///tmp/x" on Unix, "file://C:/Users/x" on Windows (git reads the
+// drive letter after "file://"; backslashes are not used in URLs).
+func FileURL(dir string) string {
+	return "file://" + filepath.ToSlash(dir)
+}
+
 // Lines returns n lines of text, handy for file contents.
 func Lines(n int, prefix string) string {
 	var b strings.Builder

@@ -48,7 +48,7 @@ func TestNoReposFoundNoCodeFolders(t *testing.T) {
 	if code != 0 || errs != "" {
 		t.Fatalf("exit %d, stderr %q", code, errs)
 	}
-	want := "No git repositories found under ~/empty. Point gitstories at the folder where you keep your code, for example: gitstories ~/Projects\n"
+	want := "No git repositories found under " + filepath.FromSlash("~/empty") + ". Point gitstories at the folder where you keep your code, for example: gitstories ~/Projects\n"
 	if out != want {
 		t.Fatalf("stdout = %q, want %q", out, want)
 	}
@@ -64,7 +64,7 @@ func TestNoReposFoundListsExistingCodeFolders(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "No git repositories found under ~/empty. Point gitstories at the folder where you keep your code, for example:\n" +
+	want := "No git repositories found under " + filepath.FromSlash("~/empty") + ". Point gitstories at the folder where you keep your code, for example:\n" +
 		"  gitstories ~/Projects\n  gitstories ~/dev\n"
 	if out != want {
 		t.Fatalf("stdout = %q, want %q", out, want)
@@ -93,7 +93,7 @@ func TestReposFoundButNoCommits(t *testing.T) {
 	if code != 0 || errs != "" {
 		t.Fatalf("exit %d, stderr %q", code, errs)
 	}
-	want := "Found 2 repositories under ~/code, but none have commits by me@x.io in 1999.\n" +
+	want := "Found 2 repositories under " + filepath.FromSlash("~/code") + ", but none have commits by me@x.io in 1999.\n" +
 		"  - Your git email is shown by `git config user.email`.\n" +
 		"  - Add other addresses with --email you@other.com.\n" +
 		"  - Try another year with --year 1998.\n"
@@ -111,7 +111,7 @@ func TestOneRepoFoundButNoCommits(t *testing.T) {
 	r := testrepo.Init(t, filepath.Join(root, "a"))
 	r.Commit("me@x.io", "2020-04-01T10:00:00Z", "old", map[string]string{"a.go": "a\n"})
 	_, out, _ := runArgs(t, root, "--email", "me@x.io", "--year=2026")
-	if !strings.HasPrefix(out, "Found 1 repository under ~/one, but it has no commits by me@x.io in 2026.\n") {
+	if !strings.HasPrefix(out, "Found 1 repository under "+filepath.FromSlash("~/one")+", but it has no commits by me@x.io in 2026.\n") {
 		t.Fatalf("stdout = %q", out)
 	}
 }
@@ -143,7 +143,7 @@ func TestPathIsAFile(t *testing.T) {
 
 func TestFolderMessagesAreHarmless(t *testing.T) {
 	fakeHome(t)
-	evilPath := filepath.Join(t.TempDir(), evil)
+	evilPath := filepath.Join(t.TempDir(), evilName())
 	var out, errb bytes.Buffer
 	if code := run(context.Background(), []string{evilPath}, &out, &errb, hintsNow); code != 1 {
 		t.Fatalf("exit %d", code)

@@ -36,25 +36,15 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	fs.Var(&emails, "email", "")
 
 	// Allow flags after the path: `gitstories card ~/Projects -o card.svg`.
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return 0
-			}
-			return 2
+	positional, err := parseArgs(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
 		}
-		if fs.NArg() == 0 {
-			break
-		}
-		rest := fs.Args()
-		if consumed := args[:len(args)-len(rest)]; len(consumed) > 0 && consumed[len(consumed)-1] == "--" {
-			positional = append(positional, rest...)
-			break
-		}
-		positional = append(positional, rest[0])
-		args = rest[1:]
+		return 2
 	}
+	*inputPath = expandArg(*inputPath) // "-" (stdin/stdout) is left alone
+	*outPath = expandArg(*outPath)
 
 	var r stats.Report
 	if *inputPath != "" {
@@ -85,7 +75,7 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		}
 		root := "."
 		if len(positional) == 1 {
-			root = positional[0]
+			root = expandArg(positional[0])
 		}
 		if msg := checkRoot(root); msg != "" {
 			fmt.Fprintln(stderr, msg)

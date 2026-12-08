@@ -54,27 +54,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	fs.Var(&emails, "email", "")
 
 	// Allow flags after the path: `gitstories ~/Projects --json`.
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return 0
-			}
-			return 2
+	positional, err := parseArgs(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
 		}
-		if fs.NArg() == 0 {
-			break
-		}
-		rest := fs.Args()
-		if consumed := args[:len(args)-len(rest)]; len(consumed) > 0 && consumed[len(consumed)-1] == "--" {
-			positional = append(positional, rest...) // everything after "--" is a path
-			break
-		}
-		positional = append(positional, rest[0])
-		args = rest[1:]
+		return 2
 	}
 	if *showVersion {
-		fmt.Fprintln(stdout, "gitstories", version)
+		fmt.Fprintln(stdout, "gitstories", buildVersion())
 		return 0
 	}
 	if len(positional) > 1 {
@@ -87,7 +75,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	}
 	root := "."
 	if len(positional) == 1 {
-		root = positional[0]
+		root = expandArg(positional[0])
 	}
 	if msg := checkRoot(root); msg != "" {
 		fmt.Fprintln(stderr, msg)
@@ -125,7 +113,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		return 0
 	}
 	theme := tui.LoadTheme(os.Getenv)
-	opt := tui.Options{Root: displayPath(root, os.Getenv("HOME")), Autoplay: *autoplay, Theme: &theme}
+	home, _ := userHomeDir() // USERPROFILE on Windows, where $HOME is usually unset
+	opt := tui.Options{Root: displayPath(root, home), Autoplay: *autoplay, Theme: &theme}
 	if err := tui.Run(ctx, r, opt); err != nil {
 		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
@@ -140,20 +129,33 @@ func isTerminal(w io.Writer) bool {
 	return ok && term.IsTerminal(f.Fd())
 }
 
-// displayPath is root as a person reads it: absolute, with ~ for home.
+// displayPath is root as a person reads it: absolute, with ~ for home
+// ("~/Projects", or `~\Projects` on Windows). Outside home it stays absolute.
 func displayPath(root, home string) string {
 	if abs, err := filepath.Abs(root); err == nil {
 		root = abs
 	}
-	if home != "" {
-		if rel, err := filepath.Rel(home, root); err == nil && rel != ".." && !strings.HasPrefix(rel, "../") {
-			if rel == "." {
-				return "~"
-			}
-			return "~" + string(filepath.Separator) + rel
-		}
+	if home == "" {
+		return root
 	}
-	return root
+	if abs, err := filepath.Abs(home); err == nil {
+		home = abs
+	}
+	rel, err := filepath.Rel(home, root) // case-insensitive on Windows
+	if err != nil || isOutside(rel, filepath.Separator) {
+		return root // another drive on Windows, or above/beside home
+	}
+	if rel == "." {
+		return "~"
+	}
+	return "~" + string(filepath.Separator) + rel
+}
+
+// isOutside says whether rel, a filepath.Rel result that uses sep, climbs
+// out of its base: ".." or "../x" (`..\x` on Windows). A folder whose name
+// merely starts with two dots ("..config") is inside.
+func isOutside(rel string, sep byte) bool {
+	return rel == ".." || strings.HasPrefix(rel, ".."+string(sep))
 }
 
 // printSummary is the plain-text output when stdout is not a terminal.

@@ -128,7 +128,7 @@ func TestShallowBoundaryHasNoFiles(t *testing.T) {
 	src.Commit("me@x.io", "2026-01-02T10:00:00Z", "two", map[string]string{"b.go": "b\n"})
 	src.Commit("me@x.io", "2026-01-03T10:00:00Z", "three", map[string]string{"c.go": "c\n"})
 	dst := filepath.Join(t.TempDir(), "shallow")
-	testrepo.Run(t, ".", nil, "clone", "-q", "--depth=2", "file://"+src.Dir, dst)
+	testrepo.Run(t, ".", nil, "clone", "-q", "--depth=2", testrepo.FileURL(src.Dir), dst)
 
 	info := mustInspect(t, dst)
 	if !info.Shallow || len(info.Boundary) != 1 || Roots(ctx, info) != nil {
@@ -246,7 +246,7 @@ func TestPartialCloneStaysOffline(t *testing.T) {
 	src.Commit("me@x.io", "2026-01-01T10:00:00Z", "one", map[string]string{"a.go": "a\n"})
 	src.Commit("me@x.io", "2026-01-02T10:00:00Z", "two", map[string]string{"a.go": "b\n"})
 	dst := filepath.Join(t.TempDir(), "partial")
-	testrepo.Run(t, ".", nil, "clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+src.Dir, dst)
+	testrepo.Run(t, ".", nil, "clone", "-q", "--filter=blob:none", "--no-checkout", testrepo.FileURL(src.Dir), dst)
 	if err := os.RemoveAll(src.Dir); err != nil { // any fetch would now fail loudly
 		t.Fatal(err)
 	}

@@ -36,13 +36,17 @@ func codeFolderCommands(home, root string) []string {
 		return nil
 	}
 	scanned, _ := filepath.Abs(root)
+	scannedInfo, _ := os.Stat(root)
 	var out []string
 	for _, name := range codeFolders {
 		dir := filepath.Join(home, name)
-		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		fi, err := os.Stat(dir)
+		if err != nil || !fi.IsDir() {
 			continue
 		}
-		if dir == scanned {
+		// The same folder may be spelt differently: another case on macOS or
+		// Windows, a symlink (/var -> /private/var on macOS), a short 8.3 name.
+		if dir == scanned || (scannedInfo != nil && os.SameFile(fi, scannedInfo)) {
 			continue
 		}
 		out = append(out, "~/"+name)
