@@ -1,0 +1,17 @@
+pkgbase = gitstories-bin
+	pkgdesc = Your year in git, as animated stories in your terminal
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/PedrocheP/gitstories
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	depends = git
+	provides = gitstories
+	conflicts = gitstories
+	source_x86_64 = gitstories_1.0.0_linux_amd64.tar.gz::https://github.com/PedrocheP/gitstories/releases/download/v1.0.0/gitstories_1.0.0_linux_amd64.tar.gz
+	sha256sums_x86_64 = REPLACE_WITH_SHA256_FOR_LINUX_AMD64
+	source_aarch64 = gitstories_1.0.0_linux_arm64.tar.gz::https://github.com/PedrocheP/gitstories/releases/download/v1.0.0/gitstories_1.0.0_linux_arm64.tar.gz
+	sha256sums_aarch64 = REPLACE_WITH_SHA256_FOR_LINUX_ARM64
+
+pkgname = gitstories-bin

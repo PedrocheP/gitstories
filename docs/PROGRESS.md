@@ -8,7 +8,7 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 | F1 | Stats engine + `--json` | Claude Code, Opus 5.5 high; review Gemini 4 Neon xhigh | done 2026-12-01 |
 | F2 | TUI stories | Claude Code | step 1 approved 2026-12-03; step 2 (stories 3–11) approved 2026-12-08 → F2 done |
 | F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | done 2026-12-03, merged into main |
-| F4 | GoReleaser, AUR, README, demo GIF | Gemini 4 Hydrogen via agy | todo |
+| F4 | GoReleaser, AUR, README, demo GIF | Gemini via agy; reviewed by Claude Code | done 2026-12-08 |
 | F5 | Beta with friends, fixes | Claude Code | todo |
 | F6 | Launch | Pablo | todo |
 
@@ -154,3 +154,40 @@ merged into `main` (267871b).
   (go, gofmt, read-only tools, git status/diff/log/show; never commit/push).
 - Known: `gitstories card` is always the subcommand; to scan a folder named
   `card`, write `gitstories ./card`.
+
+## F4 · Packaging, CI and README (2026-12-08)
+
+Branch `feat/release` (worktree `../gitstories-release`).
+
+- **GoReleaser** (`.goreleaser.yaml`, v2): builds `gitstories` (`./cmd/gitstories`)
+  for `linux`/`darwin`/`windows` × `amd64`/`arm64` with `CGO_ENABLED=0`, `-trimpath`,
+  and `-ldflags "-s -w -X main.version={{.Version}}"` (matching `var version` in
+  `cmd/gitstories/main.go`); packages `tar.gz` (`zip` on Windows) with `LICENSE` and
+  `README.md`, plus `checksums.txt`.
+- **GitHub Actions:** `.github/workflows/ci.yml` (`gofmt -l`, `go vet`,
+  `go test -race ./...` on push/PR) and `.github/workflows/release.yml` (runs
+  GoReleaser v2 on `v*` tags), both using `go-version-file: go.mod`.
+- **AUR** (`packaging/aur/PKGBUILD` + `.SRCINFO`): `gitstories-bin` for `x86_64`
+  and `aarch64`, downloading the GitHub Release `tar.gz`, `depends=('git')`, MIT
+  license, and marked SHA256 placeholders to fill from `checksums.txt` at release
+  time. `.SRCINFO` generated with `makepkg --printsrcinfo`.
+- **Demo repos & VHS:** `scripts/demo-repos.sh` creates 5 deterministic sample repos
+  (4 projects + 1 local clone, fake `alex@demo.local` identity, 2025 + 2026 commits
+  across all 12 months, multiple hours/weekends, 15-day streak, 5 languages,
+  `feat:`/`fix:`/`refactor:`/`docs:`/`test:`/`chore:`/`wip:` messages) with isolated
+  git config (`GIT_CONFIG_GLOBAL=/dev/null`). Verified byte-identical `--json` across
+  runs and all 11 stories populated. `demo.tape` targets ~100×32 dark theme
+  (`Catppuccin Mocha`) running `gitstories --autoplay` (~60 s) to `docs/demo.gif`.
+- **README.md:** demo GIF placeholder (`docs/demo.gif`) noting generated sample
+  repos, one-line install (AUR, `go install`, Releases), 100 % local/offline,
+  feature overview, exact CLI & `card` flags from code, Omarchy theme paths, card
+  privacy guarantees, VHS recording command, and MIT license.
+- **Checked by Claude Code (2026-12-08):** `goreleaser check` and
+  `goreleaser release --snapshot --clean` (6 archives, `LICENSE` + `README.md` +
+  binary at the archive root, as the PKGBUILD expects); `makepkg --printsrcinfo`
+  equals `.SRCINFO`; `demo-repos.sh` gives identical `--json` on two runs;
+  `docs/demo.gif` recorded with VHS (58 s, 11 stories, sample repos only).
+- **Branding:** `docs/banner.jpg` (README header) and `docs/logo.jpg` (avatar),
+  generated with Nano Banana.
+- **Still open for the tag:** fill the two sha256 in `packaging/aur/PKGBUILD`
+  from `checksums.txt` after `v1.0.0`, then `makepkg --printsrcinfo > .SRCINFO`.
