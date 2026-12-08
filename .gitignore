@@ -2,3 +2,4 @@
 /dist/
 *.svg.tmp
 /coverage.out
+/.claude/

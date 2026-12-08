@@ -27,3 +27,14 @@ Nobody combines these; every local competitor has < 10 stars:
 
 ## Later (v1.1+)
 Spanish UI, repo-hopper vs deep-diver score, holiday commits, PNG 1080×1350 social card.
+
+### Idea for v1.1: optional GitHub data (decided 2026-12-08, not in v1.0)
+v1.0 stays 100 % local: no network, no token, nothing to trust. That is the
+main selling point ("100 % local" in the README and the launch posts).
+GitHub could add what git alone cannot see: pull requests, issues, reviews,
+repos never cloned on this machine, commits made in the web UI.
+Rules if it is built:
+- **Opt-in flag only** (e.g. `--github`). Without it the binary makes zero network calls.
+- Read through the user's own `gh` CLI or a token they provide; never store it.
+- Same privacy as the card today: nothing private is shown unless asked.
+- The README must keep saying "100 % local by default", and mean it.
