@@ -92,7 +92,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 
 	res, err := collect.Run(ctx, collect.Options{Root: root, Year: *year, Emails: emails})
 	for _, w := range res.Warnings {
-		fmt.Fprintf(stderr, txt.Warning+"\n", w)
+		fmt.Fprintf(stderr, txt.Warning+"\n", safe(w))
 	}
 	switch {
 	case errors.Is(err, gitlog.ErrNoGit):
@@ -102,7 +102,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		fmt.Fprintln(stderr, txt.ErrNoIdent)
 		return 1
 	case err != nil:
-		fmt.Fprintln(stderr, "gitstories:", err)
+		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
 	}
 
@@ -111,7 +111,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(r); err != nil {
-			fmt.Fprintln(stderr, "gitstories:", err)
+			fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 			return 1
 		}
 		return 0
@@ -123,7 +123,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	theme := tui.LoadTheme(os.Getenv)
 	opt := tui.Options{Root: displayPath(root, os.Getenv("HOME")), Autoplay: *autoplay, Theme: &theme}
 	if err := tui.Run(ctx, r, opt); err != nil {
-		fmt.Fprintln(stderr, "gitstories:", err)
+		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
 	}
 	return 0
@@ -155,12 +155,14 @@ func displayPath(root, home string) string {
 // printSummary is the plain-text output when stdout is not a terminal.
 func printSummary(w io.Writer, r stats.Report, root string) {
 	if r.Totals.Commits == 0 {
-		fmt.Fprintf(w, txt.NoCommits+"\n", strings.Join(r.Identity, ", "), r.Year, root)
+		fmt.Fprintf(w, txt.NoCommits+"\n", safe(strings.Join(r.Identity, ", ")), r.Year, safe(root))
 		return
 	}
 	fmt.Fprintf(w, txt.SummaryTitle+"\n", r.Year)
 	l := txt.SummaryLines
-	fmt.Fprintf(w, l[0]+"\n", r.Totals.Commits, r.Totals.ActiveDays, r.Scan.Projects, r.Scan.Repos)
+	// "across N projects" are the ones with commits this year (r.Projects);
+	// r.Scan.Projects also counts the inactive ones found on disk.
+	fmt.Fprintf(w, l[0]+"\n", r.Totals.Commits, r.Totals.ActiveDays, len(r.Projects), r.Scan.Repos)
 	fmt.Fprintf(w, l[1]+"\n", r.LongestStreak.Days)
 	fmt.Fprintf(w, l[2]+"\n", r.Totals.LinesAdded, r.Totals.LinesDeleted)
 	fmt.Fprintf(w, l[3]+"\n", txt.Personas[r.Persona.ID])

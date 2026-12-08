@@ -75,21 +75,25 @@ func introStory(c canvas) string {
 	year := fg(c.th.Number).Bold(true).Render(bigNumber(fmt.Sprintf(t.Title, r.Year)))
 	sub := fg(c.th.Text).Bold(true).Render(t.Subtitle)
 
+	// Scan.Projects is every project found, active or not; a hand-made or
+	// older report may say less than the active ones, which can't be.
+	active := activeProjects(r)
+	found := max(r.Scan.Projects, active)
 	var lines []string
 	if p := phase(c.t, 0.25, 0.55); p > 0 {
-		lines = append(lines, fmt.Sprintf(t.Scanned, c.hl(c.num(count(r.Scan.Repos, p))), c.opt.Root))
-		if merged := r.Scan.Repos - r.Scan.Projects; merged > 0 {
+		lines = append(lines, fmt.Sprintf(t.Scanned, c.hl(c.num(count(r.Scan.Repos, p))), clean(c.opt.Root)))
+		if merged := r.Scan.Repos - found; merged > 0 {
 			lines = append(lines, fmt.Sprintf(t.Clones, c.hl(c.num(count(merged, p)))))
 		}
 	}
 	if p := phase(c.t, 0.5, 0.8); p > 0 {
-		lines = append(lines, fmt.Sprintf(t.Active, c.hl(c.num(count(activeProjects(r), p))), c.hl(c.num(r.Scan.Projects))))
+		lines = append(lines, fmt.Sprintf(t.Active, c.hl(c.num(count(active, p))), c.hl(c.num(found))))
 	}
 	var who string
 	// Emails help you trust the numbers, but --autoplay is for recordings
 	// that get shared: leave them out there.
 	if c.t >= 0.8 && len(r.Identity) > 0 && !c.opt.Autoplay {
-		who = fg(c.th.Muted).Render(fmt.Sprintf(t.Identity, strings.Join(r.Identity, ", ")))
+		who = fg(c.th.Muted).Render(fmt.Sprintf(t.Identity, clean(strings.Join(r.Identity, ", "))))
 	}
 	return stack(c.h,
 		center(c.w, year),
@@ -515,6 +519,11 @@ func personaWhy(c canvas) string {
 		}
 		return fmt.Sprintf(l.PersonaWhy[stats.MetricStreakDays], fmtInt(days, c.txt.Thousands))
 	case stats.MetricDeleteRatio:
+		// No line added: the ratio (deleted / max(added, 1)) means nothing,
+		// as in linesStory.
+		if c.r.Totals.LinesAdded <= 0 {
+			return fmt.Sprintf(l.Card.PersonaWhyDeleteOnly, fmtInt(max(0, c.r.Totals.LinesDeleted), c.txt.Thousands))
+		}
 		return fmt.Sprintf(l.PersonaWhy[stats.MetricDeleteRatio], int(math.Round(max(0, val)*100)))
 	case stats.MetricCommits:
 		return commitsWhy(c, int(math.Round(max(0, val))))
@@ -889,7 +898,7 @@ func summaryStory(c canvas) string {
 	case c.saveErr != nil:
 		status = fg(c.th.Bad).Bold(true).Render(fmt.Sprintf(t.SaveFailed, clean(c.saveErr.Error())))
 	case c.saved != "":
-		status = fg(c.th.Good).Bold(true).Render(fmt.Sprintf(t.Saved, c.saved))
+		status = fg(c.th.Good).Bold(true).Render(fmt.Sprintf(t.Saved, clean(c.saved)))
 	}
 	return stack(c.h,
 		center(c.w, c.heading(fmt.Sprintf(t.Title, r.Year))),

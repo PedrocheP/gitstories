@@ -547,6 +547,31 @@ func TestPersonaWhyMatchesCard(t *testing.T) {
 	}
 }
 
+// A year of only deletions has no "per 100 added" ratio: the persona must not
+// invent one (Value is deleted / max(added, 1)), and the card must agree.
+func TestPersonaWhyDeleteOnly(t *testing.T) {
+	r := sampleReport()
+	r.Totals.LinesAdded, r.Totals.LinesDeleted = 0, 150000
+	r.Persona = stats.Persona{ID: stats.PersonaCodeSurgeon, Metric: stats.MetricDeleteRatio, Value: 150000}
+	m := sized(newTest(r, Options{Static: true}), 100, 30)
+	c := canvas{r: &m.r, txt: &m.txt, lang: &m.lang}
+	why := personaWhy(c)
+	if strings.Contains(why, "per 100") || !strings.Contains(why, "150,000") {
+		t.Errorf("persona why = %q", why)
+	}
+	out := storyText(t, r, "persona", 80, 24)
+	if strings.Contains(out, "per 100") || !strings.Contains(out, why) {
+		t.Errorf("persona story:\n%s", out)
+	}
+	var svg bytes.Buffer
+	if err := card.Render(&svg, r, card.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(svg.String(), why) {
+		t.Errorf("story says %q, the card does not:\n%s", why, svg.String())
+	}
+}
+
 func TestSaveCard(t *testing.T) {
 	dir := t.TempDir()
 	r := sampleReport()
@@ -608,15 +633,50 @@ func TestHostileTextIsHarmless(t *testing.T) {
 	r.BiggestCommit.Subject = evil
 	r.BiggestCommit.Project = evil
 	r.Words.Top[0].Word = evil
-	for _, id := range []string{"languages", "projects", "lines", "words"} {
-		m := sized(newTest(r, Options{Static: true}), 120, 40)
+	// The folder, the emails and the saved card's path come from outside too.
+	r.Identity = []string{evil, "me@example.com"}
+	for _, id := range []string{"intro", "languages", "projects", "lines", "words", "summary"} {
+		m := sized(newTest(r, Options{Static: true, Root: "~/" + evil}), 120, 40)
 		for i, st := range m.stories {
 			if st.id == id {
 				m.enter(i)
 			}
 		}
+		m.saved = filepath.Join(evil, "gitstories-2026.svg") // after enter, which clears it
 		if out := m.Render(); strings.ContainsAny(out, "\x07\u009b") || strings.Contains(out, "\x1b[2J") {
 			t.Errorf("%s passes control characters through: %q", id, out)
+		}
+	}
+}
+
+// The intro keeps "projects found" (Scan.Projects, clones grouped) apart
+// from "projects with commits this year".
+func TestIntroCounts(t *testing.T) {
+	for _, tc := range []struct {
+		scan stats.Scan
+		want []string
+		not  []string
+	}{
+		// 20 repos, 15 projects after grouping clones, 3 active this year.
+		{stats.Scan{Repos: 20, ReposWithCommits: 4, Projects: 15}, []string{"20 git repositories", "merged 5 clones", "3 of 15 projects"}, nil},
+		// No clones: nothing merged.
+		{stats.Scan{Repos: 15, ReposWithCommits: 3, Projects: 15}, []string{"3 of 15 projects"}, []string{"merged"}},
+		// A report that says fewer projects than are active can't be right:
+		// never "3 of 0".
+		{stats.Scan{Repos: 4, ReposWithCommits: 3, Projects: 0}, []string{"merged 1 clones", "3 of 3 projects"}, nil},
+	} {
+		r := sampleReport()
+		r.Scan = tc.scan
+		out := ansi.Strip(sized(newTest(r, Options{Static: true}), 120, 40).Render())
+		for _, w := range tc.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%+v: intro lacks %q:\n%s", tc.scan, w, out)
+			}
+		}
+		for _, w := range tc.not {
+			if strings.Contains(out, w) {
+				t.Errorf("%+v: intro has %q:\n%s", tc.scan, w, out)
+			}
 		}
 	}
 }

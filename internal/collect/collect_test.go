@@ -183,3 +183,42 @@ func TestProjectNamesNeverCollide(t *testing.T) {
 		t.Fatalf("projects = %+v", res.Report.Projects)
 	}
 }
+
+// Repos without your commits this year still count as projects found: the
+// intro says "N repos, M clones merged, active in A of P projects", so P must
+// be every project on disk (clones grouped), not only the active ones.
+func TestScanCountsInactiveProjects(t *testing.T) {
+	root := t.TempDir()
+	app := testrepo.Init(t, filepath.Join(root, "app"))
+	app.Git("remote", "add", "origin", "https://github.com/me/app.git")
+	app.Commit("me@x.io", "2026-02-01T10:00:00Z", "app", map[string]string{"a.go": "a\n"})
+	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", app.Dir, filepath.Join(root, "app-copy"))
+	testrepo.Run(t, filepath.Join(root, "app-copy"), nil, "remote", "set-url", "origin", "git@github.com:me/app")
+
+	// Someone else's project, cloned twice: inactive for you.
+	lib := testrepo.Init(t, filepath.Join(root, "lib"))
+	lib.Git("remote", "add", "origin", "https://github.com/them/lib.git")
+	lib.Commit("them@y.io", "2026-03-01T10:00:00Z", "lib", map[string]string{"l.go": "l\n"})
+	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", lib.Dir, filepath.Join(root, "lib-copy"))
+	testrepo.Run(t, filepath.Join(root, "lib-copy"), nil, "remote", "set-url", "origin", "https://github.com/them/lib")
+
+	// Your own old project, untouched this year and last.
+	old := testrepo.Init(t, filepath.Join(root, "old"))
+	old.Commit("me@x.io", "2023-05-01T10:00:00Z", "old", map[string]string{"o.go": "o\n"})
+
+	res, err := Run(context.Background(), Options{Root: root, Year: 2026, Emails: []string{"me@x.io"}, NoConfigEmails: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := res.Report.Scan
+	if s.Repos != 5 || s.ReposWithCommits != 2 {
+		t.Errorf("scan = %+v, want 5 repos, 2 with commits", s)
+	}
+	// app (2 clones), lib (2 clones), old: 3 projects found, 1 active.
+	if s.Projects != 3 {
+		t.Errorf("projects found = %d, want 3 (scan %+v)", s.Projects, s)
+	}
+	if len(res.Report.Projects) != 1 || res.Report.Projects[0].Clones != 2 {
+		t.Errorf("active projects = %+v", res.Report.Projects)
+	}
+}

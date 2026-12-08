@@ -70,7 +70,7 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		}
 		rep, err := readReportInput(*inputPath, stdin)
 		if err != nil {
-			fmt.Fprintln(stderr, "gitstories:", err)
+			fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 			return 1
 		}
 		r = rep
@@ -90,7 +90,7 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 
 		res, err := collect.Run(ctx, collect.Options{Root: root, Year: *year, Emails: emails})
 		for _, w := range res.Warnings {
-			fmt.Fprintf(stderr, txt.Warning+"\n", w)
+			fmt.Fprintf(stderr, txt.Warning+"\n", safe(w))
 		}
 		switch {
 		case errors.Is(err, gitlog.ErrNoGit):
@@ -100,7 +100,7 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 			fmt.Fprintln(stderr, txt.ErrNoIdent)
 			return 1
 		case err != nil:
-			fmt.Fprintln(stderr, "gitstories:", err)
+			fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 			return 1
 		}
 		r = res.Report
@@ -108,13 +108,13 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 
 	var buf bytes.Buffer
 	if err := card.Render(&buf, r, card.Options{ShowRepos: *showRepos}); err != nil {
-		fmt.Fprintln(stderr, "gitstories:", err)
+		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
 	}
 
 	if *outPath == "-" {
 		if _, err := stdout.Write(buf.Bytes()); err != nil {
-			fmt.Fprintln(stderr, "gitstories:", err)
+			fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 			return 1
 		}
 		return 0
@@ -125,10 +125,10 @@ func runCardIO(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		target = fmt.Sprintf("gitstories-%d.svg", r.Year)
 	}
 	if err := os.WriteFile(target, buf.Bytes(), 0o644); err != nil {
-		fmt.Fprintf(stderr, "gitstories: "+cardTxt.ErrWriteFile+"\n", target, err)
+		fmt.Fprintf(stderr, "gitstories: "+cardTxt.ErrWriteFile+"\n", safe(target), safeErr(err))
 		return 1
 	}
-	fmt.Fprintf(stdout, cardTxt.WroteCard+"\n", target)
+	fmt.Fprintf(stdout, cardTxt.WroteCard+"\n", safe(target))
 	return 0
 }
 
