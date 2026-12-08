@@ -18,7 +18,7 @@
                ····················································
 
              · none   ░ 1–2   ▒ 3   ▓ 4–6   █ 7–11   commits a day
-          Each square is one day; darker means more commits that day.
+         Each square is one day: fuller and greener means more commits.
 
                    Busiest month: November, with 139 commits
                     2/11   ← back   → / space next   q quit

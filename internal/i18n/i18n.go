@@ -267,7 +267,7 @@ Examples:
 			BusiestMon:  "Busiest month: %s, with %s commits",
 			LegendNone:  "none",
 			LegendUnit:  "commits a day",
-			CalendarWhy: "Each square is one day; darker means more commits that day.",
+			CalendarWhy: "Each square is one day: fuller and greener means more commits.",
 		},
 		Streak: StreakStory{
 			Unit:     "days in a row with commits",
@@ -281,7 +281,7 @@ Examples:
 			Title:      "When you commit",
 			PeakHour:   "Peak hour: %s",
 			PeakDay:    "Busiest weekday: %s",
-			GridWhy:    "Each square is an hour of the week; darker means more commits then.",
+			GridWhy:    "Each square is an hour of the week: fuller and greener means more commits.",
 			LegendUnit: "commits in that hour",
 		},
 		Persona: PersonaStory{

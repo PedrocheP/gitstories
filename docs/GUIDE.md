@@ -198,7 +198,7 @@ A story is skipped when there is nothing to show, so you may see fewer than 11.
 | # | Story | What the numbers mean | Shown when |
 |---|---|---|---|
 | 1 | **Intro** | The year; how many repos were found and how many clones were merged into projects; how many of all projects you committed to this year; the emails that count as you. With only 1 or 2 repos found, a hint suggests scanning a bigger folder. | always |
-| 2 | **Commits** | Total commits; active days and their percentage of the days in the year; average commits on an active day; busiest month; a calendar, one square per day, darker for more commits. | always |
+| 2 | **Commits** | Total commits; active days and their percentage of the days in the year; average commits on an active day; busiest month; a calendar, one square per day, fuller and greener for more commits. | always |
 | 3 | **Longest streak** | The most days in a row with at least one commit, with first and last day, and its share of the year. A streak never crosses into another year. | streak ≥ 1 day |
 | 4 | **Rhythm** | Peak hour and busiest weekday, and a grid of hour × weekday. | any commit |
 | 5 | **Persona** | Your persona, the number that earned it, and how it was chosen. | always |
