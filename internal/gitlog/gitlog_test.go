@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/PedrocheP/gitstories/internal/testrepo"
@@ -180,14 +181,21 @@ func TestEmptyRepo(t *testing.T) {
 }
 
 func TestOddPathsAndRenames(t *testing.T) {
+	// Windows cannot create file names with quotes or control characters, so
+	// there the same test runs with plain names (the quoting cases stay covered
+	// on Linux and macOS).
+	odd, safe, arrowIn, arrowOut := "we\"ird\tname.go", "subject\x1fsafe.go", "vendor/a => b.js", "b => c.go"
+	if runtime.GOOS == "windows" { // no quotes, control characters or ">" in names
+		odd, safe, arrowIn, arrowOut = "we ird name.go", "subject safe.go", "vendor/a ~ b.js", "b ~ c.go"
+	}
 	r := testrepo.Init(t, t.TempDir())
 	r.Commit("me@x.io", "2026-01-01T10:00:00Z", "add", map[string]string{
-		"we\"ird\tname.go":   testrepo.Lines(30, "w"),
-		"vendor/a => b.js":   "x\n",
-		"src/{tpl}/f.go":     testrepo.Lines(30, "t"),
-		"subject\x1fsafe.go": "y\n",
+		odd:              testrepo.Lines(30, "w"),
+		arrowIn:          "x\n",
+		"src/{tpl}/f.go": testrepo.Lines(30, "t"),
+		safe:             "y\n",
 	})
-	r.Git("mv", "we\"ird\tname.go", "b => c.go")
+	r.Git("mv", odd, arrowOut)
 	r.Git("mv", "src/{tpl}", "src/{new}")
 	r.Commit("me@x.io", "2026-01-02T10:00:00Z", "weird \x1f subject \x1e here", nil)
 
@@ -202,14 +210,14 @@ func TestOddPathsAndRenames(t *testing.T) {
 	for _, f := range cs[0].Files {
 		paths[f.Path] = true
 	}
-	if !paths["b => c.go"] || !paths["src/{new}/f.go"] || len(paths) != 2 {
+	if !paths[arrowOut] || !paths["src/{new}/f.go"] || len(paths) != 2 {
 		t.Errorf("renamed paths = %v", paths)
 	}
 	paths = map[string]bool{}
 	for _, f := range cs[1].Files {
 		paths[f.Path] = true
 	}
-	for _, p := range []string{"we\"ird\tname.go", "vendor/a => b.js", "src/{tpl}/f.go", "subject\x1fsafe.go"} {
+	for _, p := range []string{odd, arrowIn, "src/{tpl}/f.go", safe} {
 		if !paths[p] {
 			t.Errorf("missing %q in %v", p, paths)
 		}
