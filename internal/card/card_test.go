@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
 
@@ -341,6 +342,34 @@ func TestWellFormedXML(t *testing.T) {
 			t.Fatalf("persona %s: %v", p.ID, err)
 		}
 		assertValidSVG(t, buf.String())
+	}
+}
+
+// A year of only deletions has no "per 100 added" ratio to show: the
+// persona's Value is deleted / max(added, 1), which would read as
+// "150000 lines deleted per 100 added".
+func TestPersonaWhyDeleteOnly(t *testing.T) {
+	r := fullReport()
+	r.Totals.LinesAdded, r.Totals.LinesDeleted = 0, 1500
+	r.Persona = stats.Persona{ID: stats.PersonaCodeSurgeon, Metric: stats.MetricDeleteRatio, Value: 1500}
+	why := formatPersonaWhy(r, i18n.CardEN)
+	if strings.Contains(why, "per 100") || !strings.Contains(why, "1,500") {
+		t.Errorf("why = %q", why)
+	}
+	var buf bytes.Buffer
+	if err := Render(&buf, r, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if s := buf.String(); strings.Contains(s, "per 100") || !strings.Contains(s, esc(why)) {
+		t.Errorf("card persona line is wrong:\n%s", s)
+	}
+	assertValidSVG(t, buf.String())
+
+	// With lines added, the ratio is real and stays.
+	r.Totals.LinesAdded = 1000
+	r.Persona.Value = 1.5
+	if why := formatPersonaWhy(r, i18n.CardEN); why != "150 lines deleted per 100 added" {
+		t.Errorf("why = %q", why)
 	}
 }
 

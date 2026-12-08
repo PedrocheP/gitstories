@@ -61,6 +61,9 @@ type Card struct {
 	PersonaWhyStreakOne  string
 	PersonaWhyCommitOne  string
 	PersonaWhyCommitZero string
+	// PersonaWhyDeleteOnly replaces the delete ratio when no line was added
+	// (there is no "per 100 added" then): %s lines deleted.
+	PersonaWhyDeleteOnly string
 }
 
 // CardEN is the English strings for the SVG card and `card` subcommand.
@@ -129,4 +132,5 @@ Flags:
 	PersonaWhyStreakOne:  "1 consecutive day of commits",
 	PersonaWhyCommitOne:  "1 commit shipped",
 	PersonaWhyCommitZero: "0 commits recorded",
+	PersonaWhyDeleteOnly: "%s lines deleted, none added",
 }

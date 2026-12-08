@@ -237,8 +237,14 @@ func TestSurgeonPureDeletion(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		cs = append(cs, c(string(rune('a'+i)), "2026-06-03 14:00", 0, "x", File{Path: "old.go", Deleted: 500}))
 	}
-	if p := Compute(cs, 2026).Persona; p.ID != PersonaCodeSurgeon {
+	r := Compute(cs, 2026)
+	if p := r.Persona; p.ID != PersonaCodeSurgeon {
 		t.Fatalf("persona = %+v", p)
+	}
+	// No line added: Value is deleted / 1 (finite for JSON), and renderers
+	// tell this case apart by LinesAdded == 0 instead of printing a ratio.
+	if r.Persona.Value != 5000 || r.Totals.LinesAdded != 0 || r.Totals.LinesDeleted != 5000 {
+		t.Fatalf("persona = %+v, totals = %+v", r.Persona, r.Totals)
 	}
 }
 

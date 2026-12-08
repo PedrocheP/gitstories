@@ -112,7 +112,6 @@ func Run(ctx context.Context, opt Options) (Result, error) {
 	commits, scanInfo, clones := merge(repos, roots, logs, opt.Year)
 	r := stats.Compute(commits, opt.Year)
 	r.Identity = emails
-	scanInfo.Projects = r.Scan.Projects
 	r.Scan = scanInfo
 	for i := range r.Projects {
 		r.Projects[i].Clones = clones[r.Projects[i].Name]
@@ -155,7 +154,8 @@ func identity(ctx context.Context, opt Options, configEmails []string) []string 
 // (clones, forks) or, within one project, the same author email, author time
 // and subject (the copy left behind by a rebase or cherry-pick). The copy with
 // known line counts wins.
-// It also returns how many repos (clones) each project name has.
+// It also returns what was scanned (Scan.Projects counts every group, active
+// or not) and how many repos (clones) each project name has.
 func merge(repos []gitlog.Info, roots [][]string, logs [][]gitlog.Commit, year int) ([]stats.Commit, stats.Scan, map[string]int) {
 	uf := newUnionFind(len(repos))
 	byRoot := map[string]int{}
@@ -224,6 +224,10 @@ func merge(repos []gitlog.Info, roots [][]string, logs [][]gitlog.Commit, year i
 	}
 
 	names := projectNames(repos, uf)
+	// Every group is a project found on disk, active this year or not. Repos
+	// without your commits have no root commits read (see Run), so they are
+	// grouped by origin URL only: the count may be slightly high, never low.
+	scanInfo.Projects = len(names)
 	clones := map[string]int{}
 	for i := range repos {
 		clones[names[uf.find(i)]]++

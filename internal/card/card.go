@@ -245,6 +245,10 @@ func formatPersonaWhy(r stats.Report, txt i18n.Card) string {
 		}
 		return fmt.Sprintf(txt.PersonaWhy[stats.MetricStreakDays], formatInt(days))
 	case stats.MetricDeleteRatio:
+		// No line added: the ratio (deleted / max(added, 1)) means nothing.
+		if r.Totals.LinesAdded <= 0 {
+			return fmt.Sprintf(txt.PersonaWhyDeleteOnly, formatInt(max(0, r.Totals.LinesDeleted)))
+		}
 		per100 := int(math.Round(max(0, val) * 100))
 		return fmt.Sprintf(txt.PersonaWhy[stats.MetricDeleteRatio], per100)
 	case stats.MetricCommits:

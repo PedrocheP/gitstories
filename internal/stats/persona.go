@@ -16,7 +16,7 @@ const (
 	MetricMorningShare = "morning_share" // Value: 0–1
 	MetricWeekendShare = "weekend_share" // Value: 0–1
 	MetricStreakDays   = "streak_days"   // Value: days
-	MetricDeleteRatio  = "delete_ratio"  // Value: lines deleted / lines added
+	MetricDeleteRatio  = "delete_ratio"  // Value: lines deleted / max(lines added, 1); see pickPersona
 	MetricCommits      = "commits"       // Value: commits (default persona)
 )
 
@@ -49,6 +49,10 @@ func pickPersona(r Report) Persona {
 		{Persona{PersonaStreakMachine, MetricStreakDays, float64(r.LongestStreak.Days)}, streakThreshold},
 	}
 	if a, d := r.Totals.LinesAdded, r.Totals.LinesDeleted; a+d >= surgeonMinLines {
+		// A year of only deletions is surgery at its purest, but has no real
+		// ratio: dividing by max(a, 1) keeps Value finite (JSON has no +Inf)
+		// and the score capped. Renderers must not show it as "per 100
+		// added" when Totals.LinesAdded is 0.
 		cands = append(cands, candidate{
 			Persona{PersonaCodeSurgeon, MetricDeleteRatio, round3(float64(d) / float64(max(a, 1)))}, deleteThreshold,
 		})

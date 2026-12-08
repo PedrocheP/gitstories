@@ -105,8 +105,9 @@ func Compute(commits []Commit, year int) Report {
 	r.LongestStreak = longestStreak(r.Calendar, year)
 	r.Rhythm = rhythm(r.Rhythm.Grid, r.Totals.Commits)
 	r.Languages = languageShares(langLines)
+	// Scan.Projects is every project found on disk, active or not: only the
+	// caller, which saw the repos, knows it.
 	r.Projects = projectList(projects, r.Totals.Commits)
-	r.Scan.Projects = len(r.Projects)
 
 	r.PreviousYear.ActiveDays = len(prevDays)
 	if r.PreviousYear.Commits > 0 {
