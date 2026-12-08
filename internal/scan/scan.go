@@ -16,7 +16,21 @@ var skipDirs = map[string]bool{
 	"node_modules": true, "vendor": true, "bower_components": true,
 	"venv": true, "__pycache__": true, "site-packages": true,
 	"target": true, "dist": true, "build": true, "Pods": true,
-	"DerivedData": true, "pkg": true,
+	"DerivedData": true,
+}
+
+// isGoModCache reports whether dir is a Go module cache root (GOPATH/pkg): a
+// folder named "pkg" whose parent is called "go", or that holds mod/cache. Any
+// other "pkg" is an ordinary folder (Go monorepo layout) and is walked.
+func isGoModCache(dir string) bool {
+	if filepath.Base(dir) != "pkg" {
+		return false
+	}
+	if filepath.Base(filepath.Dir(dir)) == "go" {
+		return true
+	}
+	fi, err := os.Stat(filepath.Join(dir, "mod", "cache"))
+	return err == nil && fi.IsDir()
 }
 
 // Repos returns the working-tree roots of every repository under root (root
@@ -62,7 +76,7 @@ func Repos(root string) ([]string, error) {
 		if hasGit(path) {
 			repos = append(repos, path)
 		}
-		if path != root && (skipDirs[name] || strings.HasPrefix(name, ".")) {
+		if path != root && (skipDirs[name] || strings.HasPrefix(name, ".") || isGoModCache(path)) {
 			return fs.SkipDir // but a repo *named* build/ or .dotfiles was kept above
 		}
 		return nil
