@@ -91,8 +91,8 @@ func readFlatTOML(path string) (map[string]string, error) {
 	section := ""
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || line[0] == '#' {
+		line := strings.TrimSpace(stripTOMLComment(sc.Text()))
+		if line == "" {
 			continue
 		}
 		if line[0] == '[' {
@@ -105,9 +105,6 @@ func readFlatTOML(path string) (map[string]string, error) {
 		}
 		k = strings.TrimSpace(k)
 		v = strings.TrimSpace(v)
-		if i := strings.Index(v, "#"); i >= 0 && !strings.HasPrefix(v, "\"#") && !strings.HasPrefix(v, "'#") {
-			v = strings.TrimSpace(v[:i])
-		}
 		v = strings.Trim(v, `"'`)
 		if section != "" {
 			k = section + "." + k
@@ -115,6 +112,28 @@ func readFlatTOML(path string) (map[string]string, error) {
 		kv[k] = v
 	}
 	return kv, sc.Err()
+}
+
+// stripTOMLComment removes a trailing `# comment` from one TOML line. A `#`
+// only starts a comment outside a quoted string, so "#a6e3a1" keeps its hash.
+// Basic strings ("...") honour backslash escapes; literal strings ('...') do
+// not. Trailing whitespace before the comment is dropped too.
+func stripTOMLComment(s string) string {
+	var quote byte // 0 outside a string, else the opening quote
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote == 0 && c == '#':
+			return strings.TrimRight(s[:i], " \t\r")
+		case quote == 0 && (c == '"' || c == '\''):
+			quote = c
+		case quote == '"' && c == '\\':
+			i++ // skip the escaped character
+		case quote != 0 && c == quote:
+			quote = 0
+		}
+	}
+	return strings.TrimRight(s, " \t\r")
 }
 
 // themeFromOmarchy maps colors.toml keys (or alacritty.toml's) to a Theme.
