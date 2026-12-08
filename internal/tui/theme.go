@@ -21,6 +21,10 @@ type Theme struct {
 	Bad     color.Color
 	Heat    [5]color.Color // calendar levels: 0 = no commits … 4 = most
 	BoldTop bool           // ANSI has too few shades: make the top level bold
+
+	// Background is the theme's background colour, which living backgrounds
+	// fade into. nil = unknown (the ANSI theme): the terminal is asked.
+	Background color.Color
 }
 
 // ansiHeat is the calendar ramp of the ANSI theme: no commits is the terminal's
@@ -185,6 +189,8 @@ func themeFromOmarchy(kv map[string]string) (Theme, bool) {
 		Good:   green,
 		Bad:    or(fg, "red", "colors.normal.red"),
 		Heat:   [5]color.Color{muted, heat[1], heat[2], heat[3], heat[4]},
+
+		Background: bg,
 	}
 	// A theme's accent is often a quiet grey; only use it when it has colour.
 	if a, ok := get("accent"); ok && saturated(a) {

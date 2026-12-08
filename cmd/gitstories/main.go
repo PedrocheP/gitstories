@@ -50,6 +50,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	asJSON := fs.Bool("json", false, "")
 	showVersion := fs.Bool("version", false, "")
 	autoplay := fs.Bool("autoplay", false, "")
+	noMotion := fs.Bool("no-motion", false, "")
 	var emails emailList
 	fs.Var(&emails, "email", "")
 
@@ -114,12 +115,22 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	}
 	theme := tui.LoadTheme(os.Getenv)
 	home, _ := userHomeDir() // USERPROFILE on Windows, where $HOME is usually unset
-	opt := tui.Options{Root: displayPath(root, home), Autoplay: *autoplay, Theme: &theme}
+	opt := tui.Options{Root: displayPath(root, home), Autoplay: *autoplay, Theme: &theme,
+		Motion: motionFor(*noMotion, os.Getenv)}
 	if err := tui.Run(ctx, r, opt); err != nil {
 		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
 	}
 	return 0
+}
+
+// motionFor is how much moves on screen: nothing with --no-motion or when
+// GITSTORIES_NO_MOTION or NO_MOTION is set to anything; everything else.
+func motionFor(noMotion bool, getenv func(string) string) tui.Motion {
+	if noMotion || getenv("GITSTORIES_NO_MOTION") != "" || getenv("NO_MOTION") != "" {
+		return tui.MotionOff
+	}
+	return tui.MotionFull
 }
 
 // isTerminal says whether the stories can be shown on w; piped output gets

@@ -198,6 +198,9 @@ Flags:
   --json          print the raw stats as JSON instead of the stories
   --autoplay      advance the stories by themselves (for recordings);
                   hides your emails on the first story
+  --no-motion     no animation, backgrounds or transitions: every story
+                  shows its final frame (same as GITSTORIES_NO_MOTION=1 or
+                  NO_MOTION=1; NO_COLOR also turns the effects off)
   --version       print the version
 
 Without a path, only the current folder is scanned.
