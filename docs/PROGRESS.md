@@ -125,8 +125,9 @@ Branch `feat/tui`. Approved 2026-12-08, merged into `main` (fast-forward).
 - **Smoke test on real data in a pty** (80×24, `~/Projects`): → to the last
   story, `s` writes `gitstories-2026.svg` (only the brand and `@media` match a
   search for names/emails), `q` exits 0.
-- Known: with `--autoplay` the project names (stories 7, 8, 9) are shown, only
-  emails are hidden; decide whether recordings should hide them too.
+- Decision 2026-12-08: with `--autoplay` only emails are hidden; project names
+  (stories 7, 8, 9) stay. The demo GIF is recorded on generated sample repos
+  (F4 `scripts/demo-repos.sh`), never on real ones, and the README says so.
 
 ## F3 · SVG card (2026-12-03)
 
