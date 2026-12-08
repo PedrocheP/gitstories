@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/charmbracelet/harmonica"
 
 	"github.com/PedrocheP/gitstories/internal/card"
+	"github.com/PedrocheP/gitstories/internal/fx"
 	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
@@ -29,11 +31,33 @@ const (
 	MinHeight = 20
 )
 
+// Living backgrounds, shimmer and transitions need at least this much room
+// (and 256 colours); below it the stories keep their plain look.
 const (
-	fps             = 60
+	FXMinWidth  = 80
+	FXMinHeight = 24
+)
+
+const (
+	fps             = 60  // while a story or a transition animates
+	ambientFPS      = 30  // while only the background moves
 	maxContentWidth = 110 // wider lines are hard to read, even on huge screens
 	// DefaultAutoplayEvery is how long each story stays up with --autoplay.
 	DefaultAutoplayEvery = 5 * time.Second
+)
+
+// Motion is how much moves on screen.
+type Motion int
+
+const (
+	// MotionFull: stories animate, backgrounds live, stories slide in.
+	MotionFull Motion = iota
+	// MotionReduced: stories still settle with their counters, but no
+	// background moves and there are no transitions.
+	MotionReduced
+	// MotionOff: nothing moves; every story shows its final frame at once
+	// (--no-motion, GITSTORIES_NO_MOTION, NO_MOTION).
+	MotionOff
 )
 
 // Options change how the stories are shown. The zero value is valid.
@@ -41,7 +65,8 @@ type Options struct {
 	Root          string        // the scanned folder, as the user should read it ("~/Projects")
 	Autoplay      bool          // advance by itself and quit after the last story
 	AutoplayEvery time.Duration // 0 = DefaultAutoplayEvery
-	Static        bool          // no animation: every story shows its final frame
+	Motion        Motion        // zero = MotionFull
+	Static        bool          // same as Motion: MotionOff (kept for older callers)
 	Theme         *Theme        // nil = ANSI theme
 	SaveDir       string        // where "S" writes the SVG card; "" = the current folder
 }
@@ -68,6 +93,23 @@ type Model struct {
 
 	saved   string // the card file written by "S" on the summary, "" if none
 	saveErr error
+
+	// The ambient clock: seconds of animation since start. Unlike pos it
+	// keeps running after a story settles, so backgrounds keep moving.
+	clock  float64
+	lastAt time.Time // when the last frame came; zero = the next frame adds nothing
+
+	prof   fx.Profile  // the terminal's colours (tea.ColorProfileMsg)
+	termBg color.Color // the terminal's background (tea.BackgroundColorMsg), nil until it says
+	trans  transition
+}
+
+// transition is the move from one story to the next, while it plays.
+type transition struct {
+	active  bool
+	from    string // the screen that was up when the user moved, frozen
+	dir     fx.Direction
+	elapsed float64 // seconds
 }
 
 // frameMsg drives animations and the autoplay timer.
@@ -80,6 +122,9 @@ type frameMsg struct {
 func New(r stats.Report, opt Options) Model {
 	if opt.AutoplayEvery <= 0 {
 		opt.AutoplayEvery = DefaultAutoplayEvery
+	}
+	if opt.Static {
+		opt.Motion = MotionOff
 	}
 	th := ANSITheme()
 	if opt.Theme != nil {
@@ -116,12 +161,14 @@ func (m *Model) enter(i int) {
 	m.gen++
 	m.vel = 0
 	m.pos = 0
-	if m.opt.Static {
+	if m.opt.Motion == MotionOff {
 		m.pos = 1
 	}
 	m.started = time.Time{}
 	m.elapsed = 0
 	m.ticking = false
+	m.lastAt = time.Time{}
+	m.trans = transition{}
 	m.saved, m.saveErr = "", nil
 }
 
@@ -142,23 +189,56 @@ func (m *Model) saveCard() {
 	m.saved = path
 }
 
-// needsFrames says whether anything on screen still moves.
-func (m Model) needsFrames() bool {
-	return m.opt.Autoplay || m.pos < 1
+// fxOn says whether living backgrounds, shimmer and transitions may run:
+// full motion, and a terminal of at least FXMinWidth×FXMinHeight with 256
+// colours or more. Otherwise the stories keep their plain look.
+func (m Model) fxOn() bool {
+	return m.opt.Motion == MotionFull && m.w >= FXMinWidth && m.h >= FXMinHeight && m.prof.Rich()
 }
 
+// base is the colour backgrounds fade into: the theme's, else the
+// terminal's; nil when neither is known (then no background is drawn).
+func (m Model) base() color.Color {
+	if m.th.Background != nil {
+		return m.th.Background
+	}
+	return m.termBg
+}
+
+// frameEvery is how often a frame is needed: fast while a story or a
+// transition animates, slower while only its background moves (or the
+// autoplay bar fills), never when nothing moves.
+func (m Model) frameEvery() time.Duration {
+	switch {
+	case m.pos < 1 || m.trans.active:
+		return time.Second / fps
+	case m.opt.Autoplay || (m.fxOn() && m.stories[m.idx].live):
+		return time.Second / ambientFPS
+	}
+	return 0
+}
+
+// tick asks for the next frame, unless one is already on its way or
+// nothing moves.
 func (m *Model) tick() tea.Cmd {
-	if m.ticking || !m.needsFrames() {
+	every := m.frameEvery()
+	if m.ticking || every == 0 {
 		return nil
 	}
 	m.ticking = true
 	gen := m.gen
-	return tea.Tick(time.Second/fps, func(t time.Time) tea.Msg { return frameMsg{gen: gen, at: t} })
+	return tea.Tick(every, func(t time.Time) tea.Msg { return frameMsg{gen: gen, at: t} })
 }
 
-// Init starts the first story.
+// Init asks the terminal for its background colour when the theme does not
+// say (backgrounds need it). Frames start with the first WindowSizeMsg,
+// which Bubble Tea always sends: Init cannot record that a frame is on its
+// way, and two frame loops would run the clock twice as fast.
 func (m Model) Init() tea.Cmd {
-	return m.tick()
+	if m.opt.Motion == MotionFull && m.th.Background == nil {
+		return tea.RequestBackgroundColor
+	}
+	return nil
 }
 
 // Update handles keys, resizes and animation frames.
@@ -166,9 +246,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		return m, nil
+		return m, m.tick()
+
+	case tea.ColorProfileMsg:
+		m.prof = fx.FromColorProfile(msg.Profile)
+		return m, m.tick()
+
+	case tea.BackgroundColorMsg:
+		m.termBg = msg.Color
+		return m, m.tick()
 
 	case tea.KeyPressMsg:
+		// Any key during a transition jumps to its end first.
+		m.trans = transition{}
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			m.quitting = true
@@ -190,6 +280,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // a tick from a story we already left
 		}
 		m.ticking = false
+		if !m.lastAt.IsZero() {
+			// A late or bunched frame never jumps the animation by much.
+			dt := min(max(msg.at.Sub(m.lastAt).Seconds(), 0), 0.1)
+			m.clock += dt
+			if m.trans.active {
+				m.trans.elapsed += dt
+				if m.trans.elapsed >= fx.TransitionTime {
+					m.trans = transition{}
+				}
+			}
+		}
+		m.lastAt = msg.at
 		if m.started.IsZero() {
 			m.started = msg.at
 		}
@@ -216,7 +318,18 @@ func (m Model) goTo(i int) (tea.Model, tea.Cmd) {
 	if i < 0 || i >= len(m.stories) || i == m.idx {
 		return m, nil
 	}
+	if !m.fxOn() {
+		m.enter(i)
+		return m, m.tick()
+	}
+	dir := fx.Forward
+	if i < m.idx {
+		dir = fx.Back
+	}
+	m.trans = transition{}
+	from := m.Render()
 	m.enter(i)
+	m.trans = transition{active: true, from: from, dir: dir}
 	return m, m.tick()
 }
 
@@ -242,8 +355,36 @@ func (m Model) Render() string {
 		return fit(lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, center(w, msg)), w, h)
 	}
 
+	screen := m.screen()
+	if m.trans.active && m.fxOn() {
+		screen = m.transitionFrame(screen)
+	}
+	return screen
+}
+
+// storyTransition is how one story gives way to the next.
+var storyTransition = fx.Slide
+
+// transitionFrame plays the transition on the story area only: the
+// progress bar and the footer already show where you are going.
+func (m Model) transitionFrame(to string) string {
+	w, h := m.w, m.h
+	p := m.trans.elapsed / fx.TransitionTime
+	from, dst := strings.Split(m.trans.from, "\n"), strings.Split(to, "\n")
+	if len(from) != h || len(dst) != h {
+		return to // resized mid-way: just show where we are going
+	}
+	mid := storyTransition(strings.Join(from[1:h-1], "\n"), strings.Join(dst[1:h-1], "\n"), w, h-2, p, m.trans.dir)
+	return dst[0] + "\n" + mid + "\n" + dst[h-1]
+}
+
+// screen is the current story with its progress bar, footer and (when
+// effects are on) its living background.
+func (m Model) screen() string {
+	w, h := m.w, m.h
 	// Layout: progress bar, blank line, story, footer.
 	bodyH := h - 3
+	st := m.stories[m.idx]
 	c := canvas{
 		r:    &m.r,
 		opt:  &m.opt,
@@ -256,8 +397,13 @@ func (m Model) Render() string {
 
 		saved:   m.saved,
 		saveErr: m.saveErr,
+
+		effects: m.fxOn(),
+		prof:    m.prof,
+		clock:   m.clock,
+		seed:    storySeed(st.id),
 	}
-	body := m.stories[m.idx].render(c)
+	body := st.render(c)
 	body = lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(body, c.w, bodyH))
 
 	help := m.txt.KeysHelp
@@ -270,7 +416,25 @@ func (m Model) Render() string {
 	footer := fmt.Sprintf("%d/%d   %s", m.idx+1, len(m.stories), help)
 	footer = lipgloss.PlaceHorizontal(w, lipgloss.Center, fg(m.th.Muted).Render(footer))
 
-	return fit(strings.Join([]string{m.progressBar(w), "", body, footer}, "\n"), w, h)
+	out := fit(strings.Join([]string{m.progressBar(w), "", body, footer}, "\n"), w, h)
+	if base := m.base(); c.effects && st.background != nil && base != nil {
+		l := fx.NewLayer(w, h)
+		st.background(c, l)
+		// What must stay readable: the progress bar, the story, the footer
+		// (both chrome rows whole: a digit beside "q quit" would read as a key).
+		focus := []fx.Rect{{X: 0, Y: 0, W: w, H: 1}, fx.Bounds(body).Offset(0, 2), {X: 0, Y: h - 1, W: w, H: 1}}
+		out = fx.Compose(out, l, fx.Attention{Base: base, Focus: focus})
+	}
+	return out
+}
+
+// storySeed gives each story its own, fixed background pattern.
+func storySeed(id string) uint64 {
+	h := uint64(14695981039346656037) // FNV-1a
+	for i := range len(id) {
+		h = (h ^ uint64(id[i])) * 1099511628211
+	}
+	return h
 }
 
 // progressBar is one segment per story: seen ones full, the current one full

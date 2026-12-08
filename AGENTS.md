@@ -33,7 +33,9 @@ internal/collect/   pipeline: scan → inspect → identity → log → dedup �
 internal/stats/     Report struct + all calculations (pure, well tested)
 internal/testrepo/  helpers that build throw-away repos in tests
 internal/i18n/      all user-facing text
-internal/tui/       Bubble Tea stories (reads a Report)
+internal/tui/       Bubble Tea stories (reads a Report), one file per story
+internal/fx/        visual engine: easing, colour, backgrounds, transitions (pure;
+                    its package doc has the attention rule and how to add an effect)
 internal/card/      SVG card (reads a Report)
 ```
 
