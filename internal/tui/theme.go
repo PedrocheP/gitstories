@@ -23,6 +23,19 @@ type Theme struct {
 	BoldTop bool           // ANSI has too few shades: make the top level bold
 }
 
+// ansiHeat is the calendar ramp of the ANSI theme: no commits is the terminal's
+// grey, then four greens that get stronger. With only the 16 ANSI colours,
+// levels 1 to 3 had the same green and just the glyph changed, which looked
+// flat (and rough on Windows fonts). Fixed RGB greens are downsampled by
+// lipgloss when the terminal has fewer colours.
+var ansiHeat = [5]color.Color{
+	lipgloss.Color("8"),
+	lipgloss.Color("#1b7a34"),
+	lipgloss.Color("#2ea043"),
+	lipgloss.Color("#3fb950"),
+	lipgloss.Color("#56d364"),
+}
+
 // ANSITheme uses the 16 terminal colours, so it follows whatever palette the
 // terminal has (which on most setups already is the user's theme).
 func ANSITheme() Theme {
@@ -35,7 +48,7 @@ func ANSITheme() Theme {
 		Number:  lipgloss.Color("5"),
 		Good:    green,
 		Bad:     lipgloss.Color("1"),
-		Heat:    [5]color.Color{lipgloss.Color("8"), green, green, green, lipgloss.Color("10")},
+		Heat:    ansiHeat,
 		BoldTop: true,
 	}
 }
