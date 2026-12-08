@@ -100,7 +100,7 @@
   <text class="kpi-val" x="440" y="160">14 days</text>
   <text class="kpi-sub" x="440" y="176">Dec 1 – Dec 14</text>
   <text class="kpi-label" x="639" y="136">LINES CHANGED</text>
-  <text class="kpi-val-sm" x="639" y="159"><tspan class="pos">+9.5k</tspan><tspan class="kpi-sub"> / </tspan><tspan class="neg">-14.2k</tspan></text>
+  <text class="kpi-val-sm" x="639" y="159"><tspan class="pos">+9.5k</tspan><tspan class="kpi-sub"> / </tspan><tspan class="neg">-14.3k</tspan></text>
   <text class="kpi-sub" x="639" y="176">88 files touched</text>
   <text class="sec-title" x="28" y="206">ACTIVITY</text>
   <text class="cal-lbl" x="734" y="206">commits a day</text>

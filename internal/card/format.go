@@ -104,23 +104,28 @@ func formatInt(n int) string {
 }
 
 // formatCompact formats non-negative counts compactly for tight KPI spaces (e.g. 48210 -> "48.2k").
+// Rounding is done on integers (half up) so boundaries are exact: 9_950 -> "10k"
+// and 999_950 -> "1M", never "9.9k" / "1000k".
 func formatCompact(n int) string {
 	if n < 0 {
 		n = 0
 	}
-	switch {
-	case n >= 1_000_000:
-		v := float64(n) / 1_000_000.0
-		return trimDotZero(fmt.Sprintf("%.1f", v)) + "M"
-	case n >= 10_000:
-		v := float64(n) / 1_000.0
-		return trimDotZero(fmt.Sprintf("%.1f", v)) + "k"
-	case n >= 1_000:
-		v := float64(n) / 1_000.0
-		return trimDotZero(fmt.Sprintf("%.1f", v)) + "k"
-	default:
+	if n < 1_000 {
 		return fmt.Sprintf("%d", n)
 	}
+	if k := roundTenths(n, 1_000); k < 10_000 { // below 1000.0k
+		return tenthsString(k) + "k"
+	}
+	return tenthsString(roundTenths(n, 1_000_000)) + "M"
+}
+
+// roundTenths returns n/unit rounded half up to one decimal, as tenths (12 = 1.2).
+func roundTenths(n, unit int) int {
+	return (n*10 + unit/2) / unit
+}
+
+func tenthsString(t int) string {
+	return trimDotZero(fmt.Sprintf("%d.%d", t/10, t%10))
 }
 
 func trimDotZero(s string) string {

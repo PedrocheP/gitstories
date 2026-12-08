@@ -80,7 +80,9 @@ func Compute(commits []Commit, year int) Report {
 		r.Totals.LinesDeleted += deleted
 		p.LinesAdded += added
 		p.LinesDeleted += deleted
-		if nfiles > 0 && (big == nil || added+deleted > big.Added+big.Deleted ||
+		// A commit with no changed lines (binary files, mode changes, empty
+		// files) is never "the biggest": it would show as +0/-0.
+		if nfiles > 0 && added+deleted > 0 && (big == nil || added+deleted > big.Added+big.Deleted ||
 			(added+deleted == big.Added+big.Deleted && c.Hash < big.Hash)) {
 			big = &BigCommit{
 				Hash: c.Hash, Project: c.Project, Subject: c.Subject,
