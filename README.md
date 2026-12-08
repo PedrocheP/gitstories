@@ -56,7 +56,7 @@ xattr -d com.apple.quarantine ~/.local/bin/gitstories
 
 Check that it works: `gitstories --version` prints the version.
 
-<!-- PLATFORMS: sentence about tested platforms goes here -->
+The test suite runs on Linux, macOS and Windows in CI on every push. The stories themselves have been used by hand on Linux and Windows; macOS has not been tried by hand yet, so reports from Mac users are especially welcome.
 
 ## Quick start
 
@@ -185,7 +185,7 @@ They count different things. GitHub's graph includes pull requests, issues, revi
 <details>
 <summary><b>Does it work on macOS or Windows?</b></summary>
 
-It builds for both. Linux is the tested platform; macOS and Windows have not been tried by anyone yet. Reports are welcome.
+Yes. The test suite runs on Linux, macOS and Windows in CI on every push, and the stories have been used by hand on Linux and Windows. Nobody has used it by hand on macOS yet, so reports are welcome. On Windows, use Windows Terminal or PowerShell and install Git for Windows.
 </details>
 
 ## Flags

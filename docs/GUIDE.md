@@ -395,7 +395,7 @@ It prints which of these it hit. "No git repositories found" means the folder is
 Pass each one: `gitstories ~/Projects --email me@work.com --email 12345+me@users.noreply.github.com`. Or map them in your repos' `.mailmap`.
 
 **Can I use it on Windows or macOS?**
-Release builds are made for both (`amd64` and `arm64`), and `go install` builds there too. Linux is the only tested platform so far; nobody has run it on macOS or Windows yet.
+Release builds are made for both (`amd64` and `arm64`), and `go install` builds there too. The test suite runs on Linux, macOS and Windows in CI on every push. The stories have been used by hand on Linux and Windows; nobody has used them by hand on macOS yet.
 
 **How do I hide project names?**
 They are hidden on the card by default. They appear only with `gitstories card --show-repos`. The stories in your terminal do show project names, and so does `--json`.

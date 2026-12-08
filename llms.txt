@@ -21,5 +21,5 @@
 - Commands: `gitstories [path] [--year N] [--email ADDR]... [--json] [--autoplay] [--version]` and `gitstories card [path] [--year N] [--email ADDR]... [-o FILE] [--show-repos] [--input FILE]`.
 - Outputs: animated terminal stories; a plain-text summary when output is not a terminal; JSON report (`schema_version` 1); a self-contained SVG card (default file `gitstories-<year>.svg`).
 - Install: `yay -S gitstories-bin` (AUR), `go install github.com/PedrocheP/gitstories/cmd/gitstories@latest`, or GitHub Releases. The AUR package and release downloads appear with v1.0.0.
-- Platforms: Linux is the tested platform. Builds are made for macOS and Windows (amd64, arm64) but have not been tested there.
+- Platforms: Linux, macOS and Windows (amd64, arm64). The test suite runs on all three in CI; the stories have been used by hand on Linux and Windows, not yet on macOS.
 - License: MIT.
