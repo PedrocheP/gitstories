@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please check the [troubleshooting guide](https://github.com/PedrocheP/gitstories/blob/main/docs/GUIDE.md#troubleshooting) first.
+
+        **Privacy reminder:** do NOT paste the output of `--json` and do NOT attach screenshots that show private project names, emails or commit messages. Describe the problem in words, or blank out anything private.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install gitstories?
+      options:
+        - AUR
+        - go install
+        - Release download
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `gitstories --version`
+      placeholder: "gitstories 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The exact command you ran
+      description: Replace private folder names if you need to.
+      placeholder: "gitstories ~/Projects --year 2025"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Paste the message you saw as text (not a screenshot). Do not paste the JSON output.
+      render: text
+    validations:
+      required: true
