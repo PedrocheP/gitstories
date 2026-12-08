@@ -1,0 +1,40 @@
+ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━ ━━━━━━━━━
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                         Your most used word: update (23 times)
+
+                    Words in your commit messages             What kind of commits
+                    Common words and type prefixes (feat,     Read from the message prefix (feat:,
+                    fix…) are left out.                       fix:…) or its first word.
+                    update  █████████████████████████  23×    features   ███████▌░░░░░░░░░░░░░░  34%
+                    tests   ██████████████████▌░░░░░░  17×    fixes      ████▊░░░░░░░░░░░░░░░░░  21%
+                    config  ███████████████▎░░░░░░░░░  14×    refactors  █▌░░░░░░░░░░░░░░░░░░░░   7%
+                    parser  █████████▊░░░░░░░░░░░░░░░   9×    docs       █▏░░░░░░░░░░░░░░░░░░░░   5%
+                    render  ██████▌░░░░░░░░░░░░░░░░░░   6×    tests      █▉░░░░░░░░░░░░░░░░░░░░   9%
+                                                              chores     ██▋░░░░░░░░░░░░░░░░░░░  12%
+                                                              wip        ▊░░░░░░░░░░░░░░░░░░░░░   3%
+                                                              other      █▉░░░░░░░░░░░░░░░░░░░░   9%
+
+
+
+
+
+
+
+
+
+
+
+
+                                        9/11   ← back   → / space next   q quit

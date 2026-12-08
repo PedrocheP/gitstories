@@ -4,9 +4,12 @@
 package tui
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,6 +17,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/harmonica"
 
+	"github.com/PedrocheP/gitstories/internal/card"
 	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
@@ -39,6 +43,7 @@ type Options struct {
 	AutoplayEvery time.Duration // 0 = DefaultAutoplayEvery
 	Static        bool          // no animation: every story shows its final frame
 	Theme         *Theme        // nil = ANSI theme
+	SaveDir       string        // where "S" writes the SVG card; "" = the current folder
 }
 
 // Model is the Bubble Tea model of the stories.
@@ -60,6 +65,9 @@ type Model struct {
 	started  time.Time // first frame of the current story (autoplay timer)
 	elapsed  time.Duration
 	quitting bool
+
+	saved   string // the card file written by "S" on the summary, "" if none
+	saveErr error
 }
 
 // frameMsg drives animations and the autoplay timer.
@@ -114,6 +122,24 @@ func (m *Model) enter(i int) {
 	m.started = time.Time{}
 	m.elapsed = 0
 	m.ticking = false
+	m.saved, m.saveErr = "", nil
+}
+
+// saveCard writes the SVG card, like `gitstories card` does by default: no
+// repo names, no emails. The result is shown on the summary.
+func (m *Model) saveCard() {
+	m.saved, m.saveErr = "", nil
+	var buf bytes.Buffer
+	if err := card.Render(&buf, m.r, card.Options{}); err != nil {
+		m.saveErr = err
+		return
+	}
+	path := filepath.Join(m.opt.SaveDir, cardFile(m.r.Year))
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		m.saveErr = err
+		return
+	}
+	m.saved = path
 }
 
 // needsFrames says whether anything on screen still moves.
@@ -151,6 +177,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.goTo(m.idx + 1)
 		case "left", "h", "p", "backspace":
 			return m.goTo(m.idx - 1)
+		case "s", "S":
+			if m.stories[m.idx].id == "summary" {
+				m.saveCard()
+			}
+			return m, nil
 		}
 		return m, nil
 
@@ -222,6 +253,9 @@ func (m Model) Render() string {
 		t:    m.pos,
 		w:    min(w-4, maxContentWidth),
 		h:    bodyH,
+
+		saved:   m.saved,
+		saveErr: m.saveErr,
 	}
 	body := m.stories[m.idx].render(c)
 	body = lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(body, c.w, bodyH))

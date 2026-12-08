@@ -6,7 +6,7 @@ Target: v1.0.0 released **Tue 2026-12-15** (hard limit Fri 12-18).
 |---|---|---|---|
 | F0 | Name, scope, repo | Claude Code (+ Gemini research) | done 2026-12-01 |
 | F1 | Stats engine + `--json` | Claude Code, Opus 5.5 high; review Gemini 4 Neon xhigh | done 2026-12-01 |
-| F2 | TUI stories | Claude Code | step 1 approved 2026-12-03; step 2 (stories 3–11, Sonnet) todo |
+| F2 | TUI stories | Claude Code | step 1 approved 2026-12-03; step 2 (stories 3–11) approved 2026-12-08 → F2 done |
 | F3 | SVG card (parallel, worktree `feat/svg-card`) | Gemini Orchestrator via agy | done 2026-12-03, merged into main |
 | F4 | GoReleaser, AUR, README, demo GIF | Gemini 4 Hydrogen via agy | todo |
 | F5 | Beta with friends, fixes | Claude Code | todo |
@@ -77,8 +77,56 @@ Branch `feat/tui` (from `main` after merging F1; `main` with F3 merged back in).
   with `--autoplay` (recordings get shared).
   Smoke test on real data in a pty (80×24, `--autoplay`): exits 0 after 10 s.
 
-Step 2 (Sonnet): stories 3–11 + summary, following `buildStories` in
-`internal/tui/stories.go`: add one `story{id, render}` per SCOPE item.
+## F2 · TUI stories — step 2: stories 3–11 (2026-12-03)
+
+Branch `feat/tui`. Approved 2026-12-08, merged into `main` (fast-forward).
+
+- **Stories** (`internal/tui/stories.go`, one `story{id, render}` each, SCOPE
+  order): 3 `streak`, 4 `rhythm`, 5 `persona`, 6 `languages`, 7 `projects`,
+  8 `lines` (busiest day, lines added/deleted with the "per 100 added" ratio,
+  biggest commit), 9 `words` (top words + commit kinds), 10 `vs-last-year`,
+  11 `summary`.
+- **Skipped when there is no data** (so the progress bar only counts real
+  pages): streak (0 days), rhythm (empty grid), languages (none), projects (no
+  project with commits), lines (no busiest day, no lines and no biggest
+  commit; each part is also left out on its own), words (no words, no kinds),
+  vs-last-year (`CommitsChangePct == nil`). Intro, commits, persona and summary
+  always show.
+- **Every number says what it is and why:** a muted line under each block
+  explains how to read it (what a streak is, what the shades mean, that lock
+  files/vendored files are not counted, that clones count as one project…).
+  Persona: the metric that earned it, with `i18n.EN.PersonaWhy` and
+  `PersonaTaglines`, the same strings as the card (a test checks that the card
+  prints the same sentence). Calendar and hour × weekday legends print the
+  real commit range of each shade, from `internal/heat` (`heatLegend`).
+- **Bars** (`barRows`): `█` filled, `░` empty, eighths of a cell while they
+  grow, values aligned in columns; they read without colour.
+- **Summary + save:** "Press S to save your card as gitstories-<year>.svg".
+  `S` only works on the last story; it calls `card.Render` with the default
+  options (no repo names, no emails) and writes into `Options.SaveDir` ("" =
+  current folder). The result ("Saved …" / "Could not save the card: …") shows
+  on the summary and clears when you leave it. Footer of the last story now
+  says `s save card`.
+- **Safety:** names that come from repos (projects, languages, commit
+  subject, words) go through `clean()`: control characters become spaces, so
+  a commit message cannot send escape sequences to the terminal. Tested.
+- **Text:** only in `internal/i18n` (new `Stories.Streak … Summary`,
+  `Text.WeekdaysLong`). The big-number font got `+ - . %`.
+- **Not touched:** `stats`, `gitlog`, `card`, `cmd/gitstories` (no field was
+  missing from `stats.Report`).
+- **Tests:** `TestScreens` golden for all 11 stories × 80×24, 120×40, 200×60
+  (stories 1–2 only changed in the progress bar and the `n/11` counter);
+  `TestFitsEverySize` now runs 6 reports (sample, one commit, leap year,
+  very long/wide names and huge numbers, corrupt values, empty) × every story ×
+  10 sizes × 5 animation points; plus order and skip rules, content of every
+  story, persona sentence = card sentence, save (right file, SVG, no names or
+  emails, nothing saved outside the summary, error shown), hostile text, and
+  percentage formatting. `go test -race ./...` green.
+- **Smoke test on real data in a pty** (80×24, `~/Projects`): → to the last
+  story, `s` writes `gitstories-2026.svg` (only the brand and `@media` match a
+  search for names/emails), `q` exits 0.
+- Known: with `--autoplay` the project names (stories 7, 8, 9) are shown, only
+  emails are hidden; decide whether recordings should hide them too.
 
 ## F3 · SVG card (2026-12-03)
 

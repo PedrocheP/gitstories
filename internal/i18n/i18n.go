@@ -20,6 +20,7 @@ type Text struct {
 	MonthsShort     [12]string
 	MonthsLong      [12]string
 	WeekdaysShort   [7]string // Monday first
+	WeekdaysLong    [7]string // Monday first
 	Stories         Stories
 	Card            Card
 }
@@ -32,8 +33,17 @@ type Stories struct {
 	TooSmall     string // %d×%d wanted, %d×%d now
 	Thousands    string // thousands separator in big numbers
 
-	Intro   IntroStory
-	Commits CommitsStory
+	Intro     IntroStory
+	Commits   CommitsStory
+	Streak    StreakStory
+	Rhythm    RhythmStory
+	Persona   PersonaStory
+	Languages LanguagesStory
+	Projects  ProjectsStory
+	Lines     LinesStory
+	Words     WordsStory
+	VsLast    VsLastStory
+	Summary   SummaryStory
 }
 
 // IntroStory is story 1.
@@ -56,6 +66,112 @@ type CommitsStory struct {
 	LegendNone  string
 	LegendUnit  string // after the ranges, e.g. "commits a day"
 	CalendarWhy string // one line that says how to read the calendar
+}
+
+// StreakStory is story 3.
+type StreakStory struct {
+	Unit     string // after the big number
+	UnitOne  string
+	Range    string // %s first day, %s last day
+	RangeOne string // a one-day streak: %s the day
+	OfYear   string // %s percent of the year
+	What     string // what a streak is, in one line
+}
+
+// RhythmStory is story 4.
+type RhythmStory struct {
+	Title      string
+	PeakHour   string // %s hour range, e.g. "22:00–23:00"
+	PeakDay    string // %s weekday
+	GridWhy    string // how to read the hour × weekday grid
+	LegendUnit string // after the shade ranges
+}
+
+// PersonaStory is story 5.
+type PersonaStory struct {
+	Lead       string // before the reveal
+	Earned     string // label above the metric that earned the persona
+	How        string // how a persona is chosen
+	HowDefault string // for the persona nothing stood out for
+}
+
+// LanguagesStory is story 6.
+type LanguagesStory struct {
+	Title    string
+	Why      string // what the bars measure
+	Lines    string // %s lines changed
+	LinesOne string
+}
+
+// ProjectsStory is story 7.
+type ProjectsStory struct {
+	Title      string
+	Commits    string // %s commits
+	CommitsOne string
+	Clones     string // %s clones merged into this project
+	More       string // %s more projects not shown
+	Why        string // what the bars measure, and that clones are merged
+}
+
+// LinesStory is story 8: the busiest day, lines added and deleted, and the
+// biggest commit. Each part is left out when there is no data for it.
+type LinesStory struct {
+	BusiestDay   string // %s weekday and date
+	BusiestCount string // %s commits
+	BusiestOne   string
+	Added        string // %s lines
+	Deleted      string
+	Ratio        string // %s lines deleted per 100 added
+	RatioWhy     string // what the ratio means
+	LinesWhy     string // which files are not counted
+	Biggest      string // heading of the biggest commit
+	BiggestWhere string // %s project, %s date
+	BiggestSize  string // %s added, %s deleted, %s files
+	BiggestOne   string // same, for a single file
+	BiggestWhy   string // what "biggest" means
+}
+
+// WordsStory is story 9.
+type WordsStory struct {
+	TopWord    string // %s the word, %s how many times
+	TopWordOne string
+	WordsHead  string
+	WordsWhy   string
+	KindsHead  string
+	KindsWhy   string
+	Times      string // %s times
+	TimesOne   string
+	Kinds      map[string]string // by stats.Kinds
+}
+
+// VsLastStory is story 10.
+type VsLastStory struct {
+	More       string // after the big percentage, %d the previous year
+	Fewer      string
+	Same       string
+	Commits    string // heading of the commits bars
+	ActiveDays string // heading of the active-days bars
+	Why        string
+}
+
+// SummaryStory is story 11.
+type SummaryStory struct {
+	Title      string // %d year
+	Commits    string // label
+	ActiveDays string
+	Projects   string
+	Streak     string
+	Persona    string
+	TopLang    string
+	Lines      string
+	VsLast     string // %d the previous year
+	Days       string // %s days
+	DaysOne    string
+	SaveHint   string // %s the key, %s the file name
+	SaveKey    string
+	Privacy    string // what the card leaves out
+	Saved      string // %s the file written
+	SaveFailed string // %v the error
 }
 
 // EN is English.
@@ -94,10 +210,11 @@ Flags:
 	MonthsLong: [12]string{"January", "February", "March", "April", "May", "June",
 		"July", "August", "September", "October", "November", "December"},
 	WeekdaysShort: weekdaysShort,
+	WeekdaysLong:  [7]string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"},
 	Card:          CardEN,
 	Stories: Stories{
 		KeysHelp:     "← back   → / space next   q quit",
-		KeysHelpLast: "← back   q quit",
+		KeysHelpLast: "← back   s save card   q quit",
 		AutoplayHelp: "autoplay   q quit",
 		TooSmall:     "Make the terminal at least %d×%d (now %d×%d).  q quits.",
 		Thousands:    ",",
@@ -118,6 +235,96 @@ Flags:
 			LegendNone:  "none",
 			LegendUnit:  "commits a day",
 			CalendarWhy: "Each square is one day; darker means more commits that day.",
+		},
+		Streak: StreakStory{
+			Unit:     "days in a row with commits",
+			UnitOne:  "day in a row with commits",
+			Range:    "from %s to %s",
+			RangeOne: "on %s",
+			OfYear:   "%s%% of the year",
+			What:     "Your longest streak: days in a row with at least one commit.",
+		},
+		Rhythm: RhythmStory{
+			Title:      "When you commit",
+			PeakHour:   "Peak hour: %s",
+			PeakDay:    "Busiest weekday: %s",
+			GridWhy:    "Each square is an hour of the week; darker means more commits then.",
+			LegendUnit: "commits in that hour",
+		},
+		Persona: PersonaStory{
+			Lead:       "Your persona is",
+			Earned:     "What earned it",
+			How:        "gitstories picks the habit that stands out most in your year.",
+			HowDefault: "No habit stood out more than the rest, so you get the all-rounder.",
+		},
+		Languages: LanguagesStory{
+			Title:    "Languages",
+			Why:      "Share of the lines you changed, by file extension. Lock files, vendored and generated files are left out.",
+			Lines:    "%s lines",
+			LinesOne: "1 line",
+		},
+		Projects: ProjectsStory{
+			Title:      "Top projects",
+			Commits:    "%s commits",
+			CommitsOne: "1 commit",
+			Clones:     "%s clones merged",
+			More:       "and %s more",
+			Why:        "Bars show each project's share of your commits. Clones and forks of the same code count as one project.",
+		},
+		Lines: LinesStory{
+			BusiestDay:   "Busiest day: %s",
+			BusiestCount: "%s commits that day",
+			BusiestOne:   "1 commit that day",
+			Added:        "%s lines added",
+			Deleted:      "%s lines deleted",
+			Ratio:        "You deleted %s lines for every 100 you added",
+			RatioWhy:     "100 would mean you deleted as much as you wrote.",
+			LinesWhy:     "Lock files, vendored and generated files are left out.",
+			Biggest:      "Biggest commit",
+			BiggestWhere: "%s, %s",
+			BiggestSize:  "%s added, %s deleted, in %s files",
+			BiggestOne:   "%s added, %s deleted, in 1 file",
+			BiggestWhy:   "The commit that changed the most lines.",
+		},
+		Words: WordsStory{
+			TopWord:    "Your most used word: %s (%s times)",
+			TopWordOne: "Your most used word: %s (1 time)",
+			WordsHead:  "Words in your commit messages",
+			WordsWhy:   "Common words and type prefixes (feat, fix…) are left out.",
+			KindsHead:  "What kind of commits",
+			KindsWhy:   "Read from the message prefix (feat:, fix:…) or its first word.",
+			Times:      "%s×",
+			TimesOne:   "1×",
+			Kinds: map[string]string{
+				"feat": "features", "fix": "fixes", "refactor": "refactors", "docs": "docs",
+				"test": "tests", "chore": "chores", "wip": "wip", "other": "other",
+			},
+		},
+		VsLast: VsLastStory{
+			More:       "more commits than in %d",
+			Fewer:      "fewer commits than in %d",
+			Same:       "the same number of commits as in %d",
+			Commits:    "Commits",
+			ActiveDays: "Active days",
+			Why:        "Both years are counted the same way: your commits in every repo found.",
+		},
+		Summary: SummaryStory{
+			Title:      "Your %d, in short",
+			Commits:    "Commits",
+			ActiveDays: "Active days",
+			Projects:   "Projects",
+			Streak:     "Longest streak",
+			Persona:    "Persona",
+			TopLang:    "Top language",
+			Lines:      "Lines",
+			VsLast:     "vs %d",
+			Days:       "%s days",
+			DaysOne:    "1 day",
+			SaveHint:   "Press %s to save your card as %s",
+			SaveKey:    "S",
+			Privacy:    "The card never shows repo names or emails.",
+			Saved:      "Saved %s",
+			SaveFailed: "Could not save the card: %v",
 		},
 	},
 }
