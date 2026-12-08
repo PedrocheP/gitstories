@@ -259,3 +259,201 @@ func TestPartialCloneStaysOffline(t *testing.T) {
 		t.Fatalf("got %+v", cs)
 	}
 }
+
+// commitAs commits as name <email> at date; files are written first.
+func commitAs(t *testing.T, r *testrepo.Repo, name, email, date, msg string, files map[string]string) string {
+	t.Helper()
+	for p, content := range files {
+		if err := os.WriteFile(filepath.Join(r.Dir, p), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.Git("add", "-A")
+	testrepo.Run(t, r.Dir, []string{
+		"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + email,
+		"GIT_AUTHOR_DATE=" + date, "GIT_COMMITTER_DATE=" + date,
+	}, "commit", "-q", "--allow-empty", "-m", msg)
+	return r.Git("rev-parse", "HEAD")
+}
+
+// isolate keeps the developer's own git config (mailmap.file…) out of Log.
+func isolate(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
+// A 4-field entry only maps "Old Name <old@home.com>": git check-mailmap with
+// just the email does not map it, but --use-mailmap rewrites the commits.
+func TestMailmapFourFieldsOldEmail(t *testing.T) {
+	isolate(t)
+	r := testrepo.Init(t, t.TempDir())
+	commitAs(t, r, "Old Name", "old@home.com", "2026-01-01T10:00:00Z", "one", map[string]string{
+		".mailmap": "New Name <new@corp.com> Old Name <old@home.com>\n",
+	})
+	commitAs(t, r, "Old Name", "old@home.com", "2026-01-02T10:00:00Z", "two", map[string]string{"a.go": "a\nb\n"})
+	cs := mustLog(t, mustInspect(t, r.Dir), "old@home.com")
+	if len(cs) != 2 {
+		t.Fatalf("got %d commits, want 2: %+v", len(cs), cs)
+	}
+	for _, c := range cs {
+		if c.Email != "new@corp.com" {
+			t.Errorf("email = %s, want the mapped new@corp.com", c.Email)
+		}
+	}
+	if cs[0].Subject != "two" || len(cs[0].Files) != 1 || cs[0].Files[0] != (File{Path: "a.go", Added: 2}) {
+		t.Errorf("newest first with its files, got %+v", cs[0])
+	}
+}
+
+// Every .mailmap form: a commit by "Old Name <old@home.com>" is yours whether
+// you list the address it was made with, the address it maps to, or both, and
+// it counts once.
+func TestMailmapForms(t *testing.T) {
+	isolate(t)
+	forms := []struct {
+		name, line, mapped string
+	}{
+		{"name only", "New Name <old@home.com>", "old@home.com"},
+		{"email only", "<new@corp.com> <old@home.com>", "new@corp.com"},
+		{"name and email", "New Name <new@corp.com> <old@home.com>", "new@corp.com"},
+		{"four fields", "New Name <new@corp.com> Old Name <old@home.com>", "new@corp.com"},
+		{"four fields, mixed case", "New Name <New@Corp.com> old name <OLD@home.com>", "new@corp.com"},
+	}
+	for _, f := range forms {
+		t.Run(f.name, func(t *testing.T) {
+			r := testrepo.Init(t, t.TempDir())
+			commitAs(t, r, "Old Name", "old@home.com", "2026-01-01T10:00:00Z", "old", map[string]string{
+				".mailmap": f.line + "\n",
+			})
+			commitAs(t, r, "Someone", "someone@else.org", "2026-01-02T10:00:00Z", "theirs", nil)
+			info := mustInspect(t, r.Dir)
+			for _, emails := range [][]string{{"old@home.com"}, {f.mapped}, {"OLD@home.com", f.mapped, "new@corp.com"}} {
+				cs := mustLog(t, info, emails...)
+				if len(cs) != 1 || cs[0].Subject != "old" || cs[0].Email != f.mapped {
+					t.Errorf("emails %v: got %+v", emails, cs)
+				}
+			}
+		})
+	}
+}
+
+// A 4-field entry maps one name+email pair only: the same address under another
+// name stays unmapped, and is still yours.
+func TestMailmapFourFieldsOtherName(t *testing.T) {
+	isolate(t)
+	r := testrepo.Init(t, t.TempDir())
+	commitAs(t, r, "Old Name", "old@home.com", "2026-01-01T10:00:00Z", "mapped", map[string]string{
+		".mailmap": "New Name <new@corp.com> Old Name <old@home.com>\n",
+	})
+	commitAs(t, r, "Laptop", "old@home.com", "2026-01-02T10:00:00Z", "unmapped", nil)
+	got := map[string]string{}
+	for _, c := range mustLog(t, mustInspect(t, r.Dir), "old@home.com") {
+		got[c.Subject] = c.Email
+	}
+	if len(got) != 2 || got["mapped"] != "new@corp.com" || got["unmapped"] != "old@home.com" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+// subjects returns the subjects of cs in order, failing on a repeated hash.
+func subjects(t *testing.T, cs []Commit) []string {
+	t.Helper()
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range cs {
+		if seen[c.Hash] {
+			t.Errorf("commit %s %q returned twice", c.Hash, c.Subject)
+		}
+		seen[c.Hash] = true
+		out = append(out, c.Subject)
+	}
+	return out
+}
+
+// If .mailmap maps your old address to a canonical one, commits made directly
+// as the canonical address are yours too, even when you only listed the old
+// one. Listing both counts every commit once.
+func TestMailmapCanonicalAuthoredCommitsCount(t *testing.T) {
+	isolate(t)
+	forms := []struct{ name, line string }{
+		{"two fields", "New Name <new@corp.com> <old@home.com>"},
+		{"email only", "<new@corp.com> <old@home.com>"},
+		{"four fields", "New Name <new@corp.com> Old Name <old@home.com>"},
+	}
+	for _, f := range forms {
+		t.Run(f.name, func(t *testing.T) {
+			r := testrepo.Init(t, t.TempDir())
+			commitAs(t, r, "Old Name", "old@home.com", "2026-01-01T10:00:00Z", "old", map[string]string{
+				".mailmap": f.line + "\n",
+			})
+			commitAs(t, r, "Someone", "someone@else.org", "2026-01-02T10:00:00Z", "theirs", nil)
+			commitAs(t, r, "At Work", "new@corp.com", "2026-01-03T10:00:00Z", "direct", map[string]string{"w.go": "w\n"})
+			info := mustInspect(t, r.Dir)
+			for _, emails := range [][]string{{"old@home.com"}, {"new@corp.com"}, {"old@home.com", "NEW@corp.com"}} {
+				cs := mustLog(t, info, emails...)
+				if got := subjects(t, cs); len(got) != 2 || got[0] != "direct" || got[1] != "old" {
+					t.Errorf("emails %v: got %v, want [direct old]", emails, got)
+				}
+				for _, c := range cs {
+					if c.Email != "new@corp.com" {
+						t.Errorf("emails %v: %q email = %s", emails, c.Subject, c.Email)
+					}
+				}
+				if len(cs) == 2 && (len(cs[0].Files) != 1 || cs[0].Files[0] != (File{Path: "w.go", Added: 1})) {
+					t.Errorf("emails %v: direct commit files = %+v", emails, cs[0].Files)
+				}
+			}
+		})
+	}
+}
+
+// Another person whom .mailmap maps onto the same canonical address as one of
+// yours is not you, unless you listed the canonical address yourself. Commits
+// made directly as the canonical address are yours.
+func TestMailmapDoesNotCountOthersMappedToYourCanonical(t *testing.T) {
+	isolate(t)
+	r := testrepo.Init(t, t.TempDir())
+	commitAs(t, r, "Me", "me@personal.com", "2026-01-01T10:00:00Z", "mine", map[string]string{
+		".mailmap": "Team <team@corp.com> <me@personal.com>\nTeam <team@corp.com> Bob <bob@corp.com>\n",
+	})
+	commitAs(t, r, "Bob", "bob@corp.com", "2026-01-02T10:00:00Z", "bob's", nil)
+	commitAs(t, r, "Team", "team@corp.com", "2026-01-03T10:00:00Z", "canonical", nil)
+	info := mustInspect(t, r.Dir)
+
+	cs := mustLog(t, info, "me@personal.com")
+	if got := subjects(t, cs); len(got) != 2 || got[0] != "canonical" || got[1] != "mine" {
+		t.Fatalf("got %v, want [canonical mine] without Bob", got)
+	}
+	if got := subjects(t, mustLog(t, info, "me@personal.com", "team@corp.com")); len(got) != 3 {
+		t.Fatalf("listing the canonical address takes everything mapped to it, got %v", got)
+	}
+	if got := subjects(t, mustLog(t, info, "bob@corp.com")); len(got) != 2 || got[0] != "canonical" || got[1] != "bob's" {
+		t.Fatalf("Bob listing himself: got %v", got)
+	}
+}
+
+// Without .mailmap only the listed addresses count (exact, any case), as before.
+func TestNoMailmapOnlyListedEmails(t *testing.T) {
+	isolate(t)
+	r := testrepo.Init(t, t.TempDir())
+	commitAs(t, r, "Me", "me@x.io", "2026-01-01T10:00:00Z", "mine", map[string]string{"a.go": "a\n"})
+	commitAs(t, r, "Other Me", "ME@x.io", "2026-01-02T10:00:00Z", "mine, upper case", nil)
+	commitAs(t, r, "Me", "me@work.io", "2026-01-03T10:00:00Z", "unlisted address", nil)
+	commitAs(t, r, "Me", "me@x.io.evil", "2026-01-04T10:00:00Z", "superstring", nil)
+	commitAs(t, r, "Bob", "bob@x.io", "2026-01-05T10:00:00Z", "bob's", nil)
+	info := mustInspect(t, r.Dir)
+
+	cs := mustLog(t, info, "me@x.io", " Me@X.io ", "")
+	if got := subjects(t, cs); len(got) != 2 || got[0] != "mine, upper case" || got[1] != "mine" {
+		t.Fatalf("got %v", got)
+	}
+	if cs[1].Email != "me@x.io" || len(cs[1].Files) != 1 || cs[1].Files[0] != (File{Path: "a.go", Added: 1}) {
+		t.Errorf("mine = %+v", cs[1])
+	}
+	if cs[0].Email != "me@x.io" || cs[0].Files == nil || len(cs[0].Files) != 0 {
+		t.Errorf("empty commit = %+v (want known, empty files)", cs[0])
+	}
+	if got := subjects(t, mustLog(t, info, "me@x.io", "me@work.io")); len(got) != 3 {
+		t.Fatalf("two listed addresses: got %v", got)
+	}
+}
