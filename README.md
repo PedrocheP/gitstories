@@ -27,6 +27,37 @@ You need `git` in your `PATH`.
 
 The AUR package and the Releases downloads appear with v1.0.0.
 
+### Using a release download
+
+Each release has one archive per system, named like `gitstories_<version>_<os>_<arch>`. Pick the one that matches your system (`amd64` or `arm64`). Each archive holds the `gitstories` program, `LICENSE` and `README.md`.
+
+**Linux and macOS** (`.tar.gz`):
+
+```sh
+tar xzf gitstories_<version>_<os>_<arch>.tar.gz
+chmod +x gitstories                        # only if it is not already executable
+mkdir -p ~/.local/bin
+mv gitstories ~/.local/bin/                # any folder on your PATH works
+```
+
+Make sure `~/.local/bin` is in your `PATH`. On macOS, if Gatekeeper blocks the program the first time, remove the quarantine flag and run it again:
+
+```sh
+xattr -d com.apple.quarantine ~/.local/bin/gitstories
+```
+
+**Windows** (`.zip`):
+
+1. Unzip the archive. It contains `gitstories.exe`.
+2. If Windows blocks the file, run `Unblock-File .\gitstories.exe` in PowerShell.
+3. Put the folder with `gitstories.exe` on your `PATH`, or run it by its full path.
+4. Git for Windows must be installed, because `gitstories` runs `git`.
+5. Use Windows Terminal or PowerShell.
+
+Check that it works: `gitstories --version` prints the version.
+
+<!-- PLATFORMS: sentence about tested platforms goes here -->
+
 ## Quick start
 
 ```sh
