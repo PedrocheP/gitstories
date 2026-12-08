@@ -1,6 +1,6 @@
 # v1.0 scope
 
-## Why gitstories (checked 2026-12-01, see research/)
+## Why gitstories (checked 2026-12-01)
 Nobody combines these; every local competitor has < 10 stars:
 - **All repos under a folder**, commits deduplicated by hash (clones!), several emails merged.
 - **Animated full-screen stories** in the terminal (Bubble Tea), progress bar on top.

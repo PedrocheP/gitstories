@@ -95,7 +95,7 @@ type Rhythm struct {
 // so a renderer can show *why* ("42 % of your commits after 22:00").
 type Persona struct {
 	ID     string  `json:"id"`     // see Persona* constants
-	Metric string  `json:"metric"` // see Metric* constants; "" for the default persona
+	Metric string  `json:"metric"` // see Metric* constants (the default persona uses "commits")
 	Value  float64 `json:"value"`  // the metric's value (a share, a day count or a ratio)
 }
 

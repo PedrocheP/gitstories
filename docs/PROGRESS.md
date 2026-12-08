@@ -32,7 +32,7 @@ Branch `feat/stats-engine` (commit 9bc0e52), merged into `main` (fast-forward) o
   rebased copies, stash/notes refs, merges, .mailmap both ways, per-commit time
   zone, user git config that changes output. See AGENTS.md "Known traps".
 - **Cross-review:** Gemini 4 Neon xhigh, 18 findings → 16 fixed, 1 false
-  positive, 1 accepted limit. Details: `docs/reviews/2026-12-01-f1-neon.md`.
+  positive, 1 accepted limit. The full review is not kept in the repo.
 - **Tests:** 38 tests, real throw-away repos built in `t.TempDir()`;
   `go test -race ./...` green.
 
