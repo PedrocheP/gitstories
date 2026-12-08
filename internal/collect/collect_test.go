@@ -3,7 +3,10 @@ package collect
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/PedrocheP/gitstories/internal/testrepo"
@@ -31,7 +34,7 @@ func TestRunDedupAndGrouping(t *testing.T) {
 	luna.Git("worktree", "add", "-q", filepath.Join(root, "luna-wt"), "new")
 
 	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", luna.Dir, filepath.Join(root, "luna-copy"))
-	testrepo.Run(t, root, nil, "clone", "-q", "--depth=1", "file://"+luna.Dir, filepath.Join(root, "luna-shallow"))
+	testrepo.Run(t, root, nil, "clone", "-q", "--depth=1", testrepo.FileURL(luna.Dir), filepath.Join(root, "luna-shallow"))
 	fork := filepath.Join(root, "forks", "LunaFork")
 	testrepo.Run(t, root, nil, "clone", "-q", "--no-local", luna.Dir, fork)
 	// Clones point at the real remote, the fork at its own URL (other spelling).
@@ -120,6 +123,10 @@ func TestNormalizeRemote(t *testing.T) {
 	if got := normalizeRemote("/srv/git/thing.git"); got != "/srv/git/thing" {
 		t.Errorf("local path = %q", got)
 	}
+	// A clone of a local folder on Windows records it in either spelling.
+	if a, b := normalizeRemote(`C:\src\Thing`), normalizeRemote("c:/src/thing/"); a != b {
+		t.Errorf("Windows local paths differ: %q vs %q", a, b)
+	}
 }
 
 func TestRepoName(t *testing.T) {
@@ -130,6 +137,10 @@ func TestRepoName(t *testing.T) {
 		"/home/me/src/thing":                 "thing",
 		"":                                   "",
 		"ssh://git@host:2222/team/thing.git": "thing",
+		`C:\Users\me\src\thing`:              "thing",
+		`C:\Users\me\src\thing.git\`:         "thing",
+		"C:/Users/me/src/thing":              "thing",
+		`\\server\share\thing`:               "thing",
 	} {
 		if got := repoName(in); got != want {
 			t.Errorf("repoName(%q) = %q, want %q", in, got, want)
@@ -220,5 +231,50 @@ func TestScanCountsInactiveProjects(t *testing.T) {
 	}
 	if len(res.Report.Projects) != 1 || res.Report.Projects[0].Clones != 2 {
 		t.Errorf("active projects = %+v", res.Report.Projects)
+	}
+}
+
+// Worktrees of one repo are read once even when their common dirs are spelt
+// differently: slashes (git on Windows prints C:/x/.git), a trailing
+// separator, or another name for the same folder (a symlink, which is what
+// /tmp and /var are on macOS; other case on macOS and Windows).
+func TestDirIndex(t *testing.T) {
+	root := t.TempDir()
+	a := filepath.Join(root, "a", ".git")
+	b := filepath.Join(root, "b", ".git")
+	for _, d := range []string{a, b} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idx := newDirIndex()
+	idx.add(a, 0)
+	idx.add(b, 1)
+	for _, p := range []string{a, a + string(filepath.Separator), filepath.Join(root, "b", "..", "a", ".git")} {
+		if i, ok := idx.lookup(p); !ok || i != 0 {
+			t.Errorf("lookup(%q) = %d, %v; want 0", p, i, ok)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		if i, ok := idx.lookup(filepath.ToSlash(b)); !ok || i != 1 {
+			t.Errorf("forward-slash spelling: %d, %v", i, ok)
+		}
+		if i, ok := idx.lookup(strings.ToUpper(b)); !ok || i != 1 {
+			t.Errorf("upper-case spelling: %d, %v", i, ok)
+		}
+	}
+	if _, ok := idx.lookup(filepath.Join(root, "c", ".git")); ok {
+		t.Error("a missing folder matched")
+	}
+
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(filepath.Join(root, "b"), link); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlinks need Developer Mode or admin rights on Windows: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if i, ok := idx.lookup(filepath.Join(link, ".git")); !ok || i != 1 {
+		t.Errorf("lookup through a symlink = %d, %v; want 1", i, ok)
 	}
 }

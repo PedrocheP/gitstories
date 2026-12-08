@@ -264,7 +264,9 @@ func TestGoldenCards(t *testing.T) {
 			if err != nil {
 				t.Fatalf("reading golden %s (run with -update to create): %v", goldenPath, err)
 			}
-			want := string(wantBytes)
+			// Git for Windows may check the golden files out with CRLF line
+			// endings; they hold no \r of their own.
+			want := strings.ReplaceAll(string(wantBytes), "\r\n", "\n")
 			if got != want {
 				t.Fatalf("SVG mismatch for %s (run `go test ./internal/card -update` if intentional)", tc.name)
 			}

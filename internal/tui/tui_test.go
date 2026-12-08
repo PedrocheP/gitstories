@@ -606,7 +606,11 @@ func TestSaveCard(t *testing.T) {
 			t.Errorf("the card leaks %q", secret)
 		}
 	}
-	if out := ansi.Strip(m.Render()); !strings.Contains(out, "Saved "+path) {
+	// The temp folders of macOS (/var/folders/…/T/…) and Windows
+	// (C:\Users\…\Temp\…) are long enough for the path to wrap: compare
+	// without the line breaks and padding.
+	squash := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	if out := ansi.Strip(m.Render()); !strings.Contains(squash(out), squash("Saved "+path)) {
 		t.Fatalf("no confirmation:\n%s", out)
 	}
 	// Leaving the story clears the message.

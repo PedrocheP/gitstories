@@ -6,6 +6,7 @@ package collect
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -63,7 +64,7 @@ func Run(ctx context.Context, opt Options) (Result, error) {
 	}
 	var repos []gitlog.Info
 	var configEmails []string // user.email of every worktree, not just the one we read
-	byDir := map[string]int{}
+	byDir := newDirIndex()
 	for i, info := range infos {
 		if errs[i] != nil {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %v", paths[i], errs[i]))
@@ -72,13 +73,13 @@ func Run(ctx context.Context, opt Options) (Result, error) {
 		if info.Email != "" {
 			configEmails = append(configEmails, info.Email)
 		}
-		if k, ok := byDir[info.CommonDir]; ok {
+		if k, ok := byDir.lookup(info.CommonDir); ok {
 			if info.Main && !repos[k].Main {
 				repos[k] = info
 			}
 			continue
 		}
-		byDir[info.CommonDir] = len(repos)
+		byDir.add(info.CommonDir, len(repos))
 		repos = append(repos, info)
 	}
 
@@ -118,6 +119,46 @@ func Run(ctx context.Context, opt Options) (Result, error) {
 	}
 	res.Report = r
 	return res, nil
+}
+
+// dirIndex finds the repo already read for a git common dir, however the
+// path is spelt: forward or back slashes (gitlog.PathKey), or another name
+// for the same folder that only the file system can tell (os.SameFile):
+// different case on macOS and Windows, a symlink such as /tmp or
+// /var -> /private/var on macOS, an 8.3 short name on Windows.
+type dirIndex struct {
+	keys  map[string]int
+	stats []dirStat
+}
+
+type dirStat struct {
+	fi os.FileInfo
+	i  int
+}
+
+func newDirIndex() *dirIndex { return &dirIndex{keys: map[string]int{}} }
+
+func (d *dirIndex) lookup(dir string) (int, bool) {
+	if i, ok := d.keys[gitlog.PathKey(dir)]; ok {
+		return i, true
+	}
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return 0, false
+	}
+	for _, s := range d.stats {
+		if os.SameFile(fi, s.fi) {
+			return s.i, true
+		}
+	}
+	return 0, false
+}
+
+func (d *dirIndex) add(dir string, i int) {
+	d.keys[gitlog.PathKey(dir)] = i
+	if fi, err := os.Stat(dir); err == nil {
+		d.stats = append(d.stats, dirStat{fi, i})
+	}
 }
 
 // identity is --email plus user.email from git config (global and per repo),
@@ -285,10 +326,11 @@ func projectNames(repos []gitlog.Info, uf *unionFind) map[int]string {
 }
 
 // repoName extracts "thing" from git@github.com:me/thing.git,
-// https://host/me/thing(.git)(/) or /local/path/thing.
+// https://host/me/thing(.git)(/), /local/path/thing or a Windows path such
+// as `C:\src\thing` (a clone of a local folder records it as its origin).
 func repoName(url string) string {
-	url = strings.TrimRight(strings.TrimSpace(url), "/")
-	if i := strings.LastIndexAny(url, "/:"); i >= 0 {
+	url = strings.TrimRight(strings.TrimSpace(url), `/\`)
+	if i := strings.LastIndexAny(url, `/:\`); i >= 0 {
 		url = url[i+1:]
 	}
 	return strings.TrimSuffix(url, ".git")
@@ -296,9 +338,10 @@ func repoName(url string) string {
 
 // normalizeRemote makes https and ssh spellings of one URL equal:
 // "git@github.com:Me/Thing.git" and "https://github.com/me/thing" both become
-// "github.com/me/thing".
+// "github.com/me/thing". Backslashes count as slashes, so the two spellings
+// of a local Windows origin (`C:\src\thing`, C:/src/thing) are equal too.
 func normalizeRemote(url string) string {
-	u := strings.ToLower(strings.TrimSpace(url))
+	u := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(url), `\`, "/"))
 	if i := strings.Index(u, "://"); i >= 0 {
 		u = u[i+3:]
 	} else if at, colon := strings.Index(u, "@"), strings.Index(u, ":"); colon > 0 && (at < 0 || at < colon) && !strings.HasPrefix(u, "/") {

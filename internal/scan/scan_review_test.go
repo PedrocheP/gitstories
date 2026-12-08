@@ -15,7 +15,7 @@ func mkRepo(t *testing.T, dir string) {
 }
 
 func TestReposPkgOnlySkippedAsGoModuleCache(t *testing.T) {
-	root := t.TempDir()
+	root := realTempDir(t)
 	mkRepo(t, filepath.Join(root, "pkg", "mytool"))                            // ordinary pkg/: found
 	mkRepo(t, filepath.Join(root, "mono", "pkg", "sub"))                       // monorepo pkg/: found
 	mkRepo(t, filepath.Join(root, "go", "pkg", "mod", "github.com", "x", "y")) // module cache: skipped
