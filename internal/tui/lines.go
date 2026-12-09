@@ -48,23 +48,32 @@ func linesShare(r *stats.Report) float64 {
 }
 
 // linesColors: added, deleted, their bright heads, the added field (low)
-// and the deleted field (high). The fields are deep on a dark theme and
-// pale on a light one, so the streaks always stand out from them.
+// and the deleted field (high). The streaks are the bright detail; the two
+// large fields are ambience: their hue at a set, muted lightness (deep on a
+// dark theme, pale on a light one, whatever the theme's own green and red
+// are like), held part of the way from the background towards it.
 func linesColors(c canvas) []fx.RGB {
 	p := c.pal
+	field := func(col fx.RGB, l float64) fx.RGB {
+		return fx.Blend(p.Base, fx.Tone(col, l-fx.ToHSL(col).L, 0.7), linesFieldStrength)
+	}
 	if p.Dark() {
 		return []fx.RGB{
 			p.Green, p.Red,
 			fx.Brighten(p.Green, 0.4), fx.Brighten(p.Red, 0.35),
-			fx.Tone(p.Green, -0.34, 0.9), fx.Tone(p.Red, -0.38, 0.9),
+			field(p.Green, 0.3), field(p.Red, 0.32),
 		}
 	}
 	return []fx.RGB{
 		p.Green, p.Red,
 		fx.Tone(p.Green, -0.12, 1.1), fx.Tone(p.Red, -0.12, 1.1),
-		fx.Tone(p.Green, 0.36, 0.8), fx.Tone(p.Red, 0.36, 0.8),
+		field(p.Green, 0.78), field(p.Red, 0.8),
 	}
 }
+
+// linesFieldStrength is how far the large fields go from the background
+// towards their muted hue at their strongest.
+const linesFieldStrength = 0.72
 
 // linesLevel is the pixel row where the added (green, below) and deleted
 // (red, above) fields meet, risen in while the bars grow.
@@ -74,12 +83,12 @@ func linesLevel(c canvas, ph float64) float64 {
 
 func paintLinesRain(c canvas, cv *fx.Canvas, col []fx.RGB) {
 	pw, ph := float64(cv.PW()), float64(cv.PH())
-	plus, minus, plusHead, minusHead, low, high := col[0], col[1], col[2], col[3], col[4], col[5]
+	plus, minus, plusHead, minusHead, low := col[0], col[1], col[2], col[3], col[4]
 	share := linesShare(c.r)
 	level := linesLevel(c, ph)
-	fx.LinearGradient(cv, 0, level-ph*0.18, 0, level+ph*0.18, fx.Stops{high, fx.Blend(high, low, 0.5), low}, 1)
-	// The meniscus where they meet, drifting slowly.
-	fx.Waves(cv, level, ph*0.018, pw*0.5, c.clock*0.22, 2.5, fx.Blend(low, plus, 0.55), 0.55)
+	paintLinesField(c, cv, col)
+	// The meniscus where they meet, drifting slowly: a thin, calm line.
+	fx.Waves(cv, level, ph*0.018, pw*0.5, c.clock*0.22, 2, fx.Blend(low, plus, 0.4), 0.45)
 
 	in := fx.OutCubic(phase(c.t, 0, 0.5))
 	none := c.r.Totals.LinesAdded <= 0 && c.r.Totals.LinesDeleted <= 0
@@ -119,6 +128,30 @@ func paintLinesRain(c canvas, cv *fx.Canvas, col []fx.RGB) {
 		}
 	}
 	fx.XDTrails(cv, drops)
+}
+
+// paintLinesField paints the two large colour fields (no streaks, no
+// wave): red above the level, green below, blended into each other over a
+// band around it, and calmer (nearer the background) towards the top and
+// bottom edges.
+func paintLinesField(c canvas, cv *fx.Canvas, col []fx.RGB) {
+	ph := float64(cv.PH())
+	low, high := col[4], col[5]
+	base := cv.Base
+	level := linesLevel(c, ph)
+	const n = 48 // stops down the screen: one gradient pass does it all
+	stops := make(fx.Stops, n+1)
+	for i := range stops {
+		y := ph * float64(i) / n
+		hue := fx.Blend(high, low, fx.Smoothstep((y-level+ph*0.18)/(ph*0.36)))
+		edge := fx.Smoothstep(math.Min(y, ph-y) / (ph * 0.35))
+		stops[i] = fx.Blend(base, hue, 0.6+0.4*edge)
+	}
+	// Towards the text the spotlight's card and its soft edge already sink
+	// the fields into the background; a second full-screen pass for it
+	// (tried: a glow) made every cell a different colour and the frame
+	// slower, so the fields stay a single gradient.
+	fx.LinearGradient(cv, 0, 0, 0, ph, stops, 1)
 }
 
 // linesMotif is where the two fields meet, in the colour of the larger side.

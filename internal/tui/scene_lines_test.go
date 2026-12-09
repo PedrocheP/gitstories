@@ -410,3 +410,70 @@ func BenchmarkLinesSceneEntering(b *testing.B) {
 		_ = m.Render()
 	}
 }
+
+// linesFieldPeakMax is the most the rain's two large colour fields may
+// differ from the theme's background on screen (Euclidean RGB distance,
+// 0…441): ambience, so the numbers stay the brightest thing. Before the
+// owner's review they reached 88–130 (the green field took the eye); now
+// 48–60, about half.
+const linesFieldPeakMax = 62.0
+
+// linesFieldPeak is the largest colour distance from the background of any
+// scene cell (both half-block pixels) when only the large fields are drawn
+// (no streaks, no meniscus), under the real story with the spotlight rule,
+// at 83 % added / 17 % deleted, the screen the owner saw.
+func linesFieldPeak(t testing.TB, th Theme, w, h int) float64 {
+	r := sampleReport()
+	r.Totals.LinesAdded, r.Totals.LinesDeleted = 83000, 17000
+	m := sceneModel(r, th, Options{}, w, h)
+	i := storyIndex(t, m, "lines")
+	m.enter(i)
+	m.pos, m.clock = 1, 7.3
+	c := m.canvasFor(i, 1)
+	out, _ := m.layout(m.stories[i], c)
+	field := Scene{Name: "field", Colors: linesColors, Paint: paintLinesField}
+	base := fx.ToRGB(th.Background)
+	dist := func(a fx.RGB) float64 {
+		dr, dg, db := float64(a.R)-float64(base.R), float64(a.G)-float64(base.G), float64(a.B)-float64(base.B)
+		return math.Sqrt(dr*dr + dg*dg + db*db)
+	}
+	plain := fx.Inspect(out, w, h, fx.ToRGB(th.Text), base)
+	peak := 0.0
+	for j, l := range fx.Inspect(m.stage(&field, c, out, ""), w, h, fx.ToRGB(th.Text), base) {
+		if plain[j].Solid {
+			continue
+		}
+		peak = max(peak, dist(l.Bg))
+		if l.Text == "▀" {
+			peak = max(peak, dist(l.Fg))
+		}
+	}
+	return peak
+}
+
+// TestLinesFieldsStayCalm: the green and red fields are ambience: their
+// strongest cell stays within linesFieldPeakMax of the background on the
+// dark, light and dim test themes and the two preset themes, while each
+// still reads as green and red.
+func TestLinesFieldsStayCalm(t *testing.T) {
+	t.Parallel()
+	for name, th := range map[string]Theme{
+		"dark": kvTheme(t, darkKV), "light": kvTheme(t, lightKV), "dim": kvTheme(t, dimKV),
+		"preset dark": DarkTheme(), "preset light": LightTheme(),
+	} {
+		for _, sz := range sceneSizes {
+			p := linesFieldPeak(t, th, sz[0], sz[1])
+			t.Logf("%s %v: field peak %.1f from the background", name, sz, p)
+			if p > linesFieldPeakMax {
+				t.Errorf("%s %v: the fields reach %.1f from the background, want ≤ %v", name, sz, p, linesFieldPeakMax)
+			}
+		}
+		col := linesColors(canvas{pal: th.Palette, r: &stats.Report{}})
+		if g := fx.ToHSL(col[4]).H; !(g > 60 && g < 180) {
+			t.Errorf("%s: the added field's hue %.0f is not green", name, g)
+		}
+		if r := fx.ToHSL(col[5]).H; !(r < 20 || r > 320) {
+			t.Errorf("%s: the deleted field's hue %.0f is not red", name, r)
+		}
+	}
+}
