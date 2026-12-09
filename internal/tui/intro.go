@@ -2,12 +2,122 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"strings"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/PedrocheP/gitstories/internal/fx"
 )
 
-var introPage = story{id: "intro", render: introStory, background: introBackground, live: true}
+var introPage = story{id: "intro", render: introStory, background: introBackground, live: true, scene: &introScene}
+
+// introScene is "scan" (docs/ART-DIRECTION.md, 1): the year being read out
+// of your repos. A storm of hex digits (commit hashes going by) pours down
+// in the theme's accent and, as the story comes in, thins out and condenses
+// into a printed grid of halftone dots that swell around the year, while a
+// soft scanner beam sweeps slowly down the screen. Its motif, a disc behind
+// the year, is what carries over into the commits' skyline.
+var introScene = Scene{Name: "scan", Colors: scanColors, Paint: paintScan, Motif: scanMotif}
+
+func init() {
+	// The year swells, travels down to the busiest month's bar and turns
+	// green as the skyline opens (docs/ART-DIRECTION.md, 1 → 2).
+	sceneLinks[[2]string{"intro", "commits"}] = linkSpec{fx.KindMorph, 0.45}
+}
+
+// sceneDepth is c taken towards the deep end of a theme: darker on a dark
+// theme, paler on a light one, so a scene's backdrop sits behind its
+// brighter (or, on a light theme, stronger) shapes and looks native.
+func sceneDepth(p *fx.Palette, c fx.RGB, amount float64) fx.RGB {
+	if p.Dark() {
+		return fx.Tone(c, -amount, 1)
+	}
+	return fx.Tone(c, amount*0.9, 0.9)
+}
+
+// scanColors: backdrop top, backdrop bottom, the rain's head, the accent,
+// the rain's cool tail (hue −20°), the halftone dots (hue +20°).
+func scanColors(c canvas) []fx.RGB {
+	p := c.pal
+	a := p.Accent
+	head := fx.Brighten(a, 0.45)
+	if !p.Dark() {
+		head = fx.Tone(a, -0.12, 1.1)
+	}
+	return []fx.RGB{
+		sceneDepth(p, fx.Shift(a, -20), 0.42),
+		sceneDepth(p, fx.Shift(a, 20), 0.3),
+		head,
+		a,
+		fx.Tone(fx.Shift(a, -20), -0.08, 1),
+		fx.Shift(a, 20),
+	}
+}
+
+// scanYear is where the year (its block digits) stands on a w×h-cell
+// screen, in pixels: its centre and half its width. The story is centred
+// in the screen below the progress bar; the year is its first block.
+func scanYear(c canvas, w, h int) (x, y, half float64) {
+	settled := c
+	settled.t, settled.effects = 1, false // the settled layout, without its shimmer
+	body := introStory(settled)
+	bodyH := h - 3
+	gap := max(bodyH-lipgloss.Height(body), 0)
+	top := 2 + gap - int(math.Round(float64(gap)/2)) // as lipgloss.Place centres it
+	yearW := lipgloss.Width(bigNumber(fmt.Sprintf(c.txt.Intro.Title, c.r.Year)))
+	return float64(w) / 2, float64(2*top + 3), float64(yearW) / 2
+}
+
+// scanCondense is how far the rain has condensed into dots: over the
+// story's entry (about a second).
+func scanCondense(c canvas) float64 { return fx.InOutCubic(phase(c.t, 0.05, 0.85)) }
+
+func paintScan(c canvas, cv *fx.Canvas, col []fx.RGB) {
+	pw, ph := float64(cv.PW()), float64(cv.PH())
+	top, bottom, head, acc, tail, dots := col[0], col[1], col[2], col[3], col[4], col[5]
+	k := scanCondense(c)
+	yx, yy, yhalf := scanYear(c, cv.W, cv.H)
+
+	fx.LinearGradient(cv, 0, 0, pw*0.25, ph, fx.Stops{top, bottom}, 1)
+	// A halo around the year's card, there as soon as the year is.
+	fx.Glow(cv, yx, yy, math.Max(yhalf*2.2, ph*0.55), fx.Blend(bottom, acc, 0.6), 0.55)
+
+	// The scanner: a soft beam that sweeps down the screen, 3 rows a
+	// second, and lights the dots it passes.
+	lap := ph*1.4 + 20
+	beam := math.Mod(c.clock*6, lap) - ph*0.2
+	fx.ABand(cv, beam, 3, fx.Blend(acc, head, 0.5), 0.35*k)
+
+	// Halftone dots condense out of the rain: biggest around the year,
+	// smaller towards the edges, swelling as the beam goes by.
+	reach := math.Hypot(pw*0.55, ph*0.6)
+	const spacing = 4
+	cols := cv.PW()/spacing + 1
+	size := make([]float64, cols*(cv.PH()/spacing+1)) // per dot, worked out once
+	for i := range size {
+		size[i] = -1
+	}
+	fx.Halftone(cv, spacing, func(x, y float64) float64 {
+		i := int(y/spacing)*cols + int(x/spacing)
+		if s := size[i]; s >= 0 {
+			return s
+		}
+		d := math.Hypot((x-yx)*0.8, y-yy) / reach
+		b := (y - beam) / 10
+		size[i] = k * (0.25 + 0.55*(1-fx.Smoothstep(d)) + 0.3*math.Exp(-b*b))
+		return size[i]
+	}, dots, 0.9)
+
+	// The rain: a storm while the story comes in, a drizzle once settled.
+	fx.AHexRain(cv, c.seed, c.clock, 0.6-0.25*k, 1-0.55*k, fx.Stops{head, acc, tail})
+}
+
+// scanMotif is the year: a disc behind it in the accent.
+func scanMotif(c canvas, w, h int, col []fx.RGB) fx.Motif {
+	x, y, half := scanYear(c, w, h)
+	return fx.Motif{X: x, Y: y, R: math.Max(half*0.6, 6), Color: col[3]}
+}
 
 // introBackground is slow digital rain of hex digits (random, like commit
 // hashes going by; never real data) in the theme's accent colour. It is the
@@ -26,7 +136,14 @@ func introYear(c canvas, s string) string {
 		return fg(c.th.Number).Bold(true).Render(big)
 	}
 	stops := fx.Stops{c.th.Number, c.th.Accent}
-	return c.prof.Shimmer(big, stops, c.clock*0.03, fx.Sweep(c.clock, 8, 2.2))
+	sweep := fx.Sweep(c.clock, 8, 2.2)
+	if c.pal != nil {
+		// Under the "scan" scene its beam is the glint. The year's own glint
+		// would also flicker the scene around every text (on a light theme
+		// it moves the contrast bound fx.Stage keeps, frame by frame).
+		sweep = -1
+	}
+	return c.prof.Shimmer(big, stops, c.clock*0.03, sweep)
 }
 
 // 1 · Intro: the year, and what was scanned, so the numbers that follow can
