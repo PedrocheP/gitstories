@@ -245,3 +245,31 @@ scrim keeps its text readable.
   Link → summary: morph, 450 ms.
 - New primitives in `internal/fx/x_d_scenes.go`: `XDTrails` (glyph rain
   streaks), `XDRidge`, `XDContours`, `XDRidgeLine` (mountains), `XDRand`.
+
+## Wave 2B notes
+
+- **5 Persona "stage"** (built, `persona.go`). A theatre: side drapes tied
+  back, a festooned valance, and a main curtain that rises during the entry
+  (its folds are fixed in x, so the reveal never flickers) while the lights
+  come on. Two soft spotlight cones (`fx.XBCone`) from lamps above the
+  screen sweep ±7° over 12 s onto the name, with pools on the floor; rings
+  ripple out from the text's card (`fx.XBRipples`, rounded rectangles,
+  1.2 px/s); sparse confetti (W·H/110 pieces, ~1 row/s) after the name is
+  typed, pastel near the text and vivid far from it. One world per persona
+  id: night owl indigo, crescent moon, stars uncovered by the curtain; early
+  bird a sunrise behind the stage, its rays around the name; weekend
+  warrior neon magenta/cyan beams and a synthwave floor grid; streak
+  machine red-orange with a slow sunburst; code surgeon clinical cyan/white
+  graph paper and a heartbeat line; steady shipper green with crates on a
+  conveyor. The light falls where the settled text is (`settledContent`).
+  Motif: the spotlight on the name, in the light's colour. Links (declared
+  in `persona.go`): rhythm → persona and persona → languages, both morph.
+- **9 Words "cloud"** (built, `words.go`). A calm magenta haze with soft
+  clouds drifting (< 1 px/s). The top words drift as giant 3×5 pixel
+  letters (`fx.XBPixelText`, 22 % paint) in the lanes above and below the
+  text; the rest as small faint marks (no styles, at most 2:1 against their
+  cell) 0.2–0.4 cells/s, a whole cell at a time. A word fades out whole when
+  any letter comes within 4 rows of text (tested), so none ever sits on
+  the card or its soft edge. Words come in as the story settles. Links
+  (declared in `words.go`): lines → words dissolve, words → vs-last-year
+  blinds.
