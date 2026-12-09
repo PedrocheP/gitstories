@@ -102,7 +102,8 @@ func (l Link) PlayFrozen(from *Frozen, to string, w, h int, p float64, dir Direc
 	case p >= 1:
 		return Fit(to, w, h)
 	}
-	b := parseFrame(to, w, h)
+	b := parseFrameInto(to, w, h, getCells(w*h))
+	defer putCells(b.cells)
 	switch l.Kind {
 	case KindIris:
 		return l.iris(a, &b, p)
@@ -115,7 +116,7 @@ func (l Link) PlayFrozen(from *Frozen, to string, w, h int, p float64, dir Direc
 	case KindWipe:
 		return mixFrames(a, &b, wipePick(w, h, p, dir))
 	case KindDissolve:
-		return mixFrames(a, &b, dissolvePick(w, p, l.Seed))
+		return mixFrames(a, &b, dissolvePick(w, h, p, l.Seed))
 	}
 	return mixFrames(a, &b, slidePick(w, p, dir))
 }
@@ -148,7 +149,23 @@ const (
 // rings classifies every pixel by its distance d from a centre: inside
 // inner is the new screen, up to outer the rim, beyond it the old screen.
 func (l Link) rings(a, b *frame, cx, cy, inner, outer float64, rim func(d float64) RGB) string {
+	// Pixels clearly inside or outside the rim are told apart from the
+	// squared distance; only those near it need the exact one.
+	const eps = 1e-9
+	in2, out2 := -1.0, math.Inf(1)
+	if inner > 0 {
+		in2 = inner * (1 - eps) * inner * (1 - eps)
+	}
+	if outer > 0 && !math.IsInf(outer, 0) {
+		out2 = outer * (1 + eps) * outer * (1 + eps)
+	}
 	return l.byPixel(a, b, func(px, py float64) (int, RGB) {
+		dx, dy := px-cx, py-cy
+		if s := dx*dx + dy*dy; s < in2 {
+			return pxTo, RGB{}
+		} else if s > out2 {
+			return pxFrom, RGB{}
+		}
 		d := math.Hypot(px-cx, py-cy)
 		switch {
 		case d < inner:
@@ -200,6 +217,16 @@ func (l Link) stripes(a, b *frame, p float64, dir Direction) string {
 	const sw = 8.0 // stripe width, pixels along the diagonal
 	n := math.Ceil(float64(w+2*h) / sw)
 	rim := l.To.Color
+	// Every pixel of a stripe moves together: its progress is worked out
+	// once per stripe.
+	local := func(k float64) float64 {
+		delay := 0.5 * k / math.Max(n-1, 1)
+		return InOutSine(Phase(p, delay, delay+0.5))
+	}
+	tab := make([]float64, int(n)+3)
+	for k := range tab {
+		tab[k] = local(float64(k))
+	}
 	return l.byPixel(a, b, func(px, py float64) (int, RGB) {
 		x := px
 		if dir == Back {
@@ -207,13 +234,17 @@ func (l Link) stripes(a, b *frame, p float64, dir Direction) string {
 		}
 		u := x + py
 		k := math.Floor(u / sw)
-		delay := 0.5 * k / math.Max(n-1, 1)
-		local := InOutSine(Phase(p, delay, delay+0.5))
+		var lc float64
+		if k >= 0 && k < float64(len(tab)) {
+			lc = tab[int(k)]
+		} else {
+			lc = local(k)
+		}
 		v := u/sw - k
 		switch {
-		case v < local:
+		case v < lc:
 			return pxTo, RGB{}
-		case l.To.Set && v < local+0.2 && local > 0:
+		case l.To.Set && v < lc+0.2 && lc > 0:
 			return pxRim, rim
 		}
 		return pxFrom, RGB{}
@@ -225,15 +256,27 @@ func (l Link) blinds(a, b *frame, p float64) string {
 	const slat = 8.0 // pixels (4 rows)
 	n := math.Ceil(float64(2*h) / slat)
 	rim := l.To.Color
+	local := func(k float64) float64 {
+		delay := 0.4 * k / math.Max(n-1, 1)
+		return OutCubic(Phase(p, delay, delay+0.6))
+	}
+	tab := make([]float64, int(n)+3)
+	for k := range tab {
+		tab[k] = local(float64(k))
+	}
 	return l.byPixel(a, b, func(px, py float64) (int, RGB) {
 		k := math.Floor(py / slat)
-		delay := 0.4 * k / math.Max(n-1, 1)
-		local := OutCubic(Phase(p, delay, delay+0.6))
+		var lc float64
+		if k >= 0 && k < float64(len(tab)) {
+			lc = tab[int(k)]
+		} else {
+			lc = local(k)
+		}
 		v := py/slat - k
 		switch {
-		case v < local:
+		case v < lc:
 			return pxTo, RGB{}
-		case l.To.Set && v < local+0.15 && local > 0:
+		case l.To.Set && v < lc+0.15 && lc > 0:
 			return pxRim, rim
 		}
 		return pxFrom, RGB{}
@@ -246,9 +289,11 @@ func (l Link) blinds(a, b *frame, p float64) string {
 // resolution where a cell is half rim.
 func (l Link) byPixel(a, b *frame, class func(px, py float64) (int, RGB)) string {
 	w, h := a.w, a.h
-	out := frame{w: w, h: h, cells: make([]pcell, w*h), pens: append(append([]string{}, a.pens...), b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
+	out := frame{w: w, h: h, cells: getCells(w * h), pens: append(append(make([]string, 0, len(a.pens)+len(b.pens)), a.pens...), b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
+	defer putCells(out.cells)
 	shift := uint16(len(a.pens))
-	over := make([]overlay, w*h)
+	over := getOverlays(w * h)
+	defer putOverlays(over)
 	base := ToRGB(l.Base)
 	bgOf := func(fr *frame, i int) RGB {
 		if pl := resolvePen(fr.pens[fr.cells[i].pen]); pl.hasBg {

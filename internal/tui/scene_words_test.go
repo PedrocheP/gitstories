@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// words cloud.
+
 import (
 	"fmt"
 	"math"
@@ -14,7 +19,7 @@ import (
 // 4.5:1 (3:1 for bars) against everything around it.
 func TestCloudKeepsTextReadable(t *testing.T) {
 	t.Parallel()
-	t.Logf("cloud: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", measureContrast(t, cloudVariants()))
+	measureContrast(t, "cloud", cloudVariants())
 }
 
 // TestCloudWordsStayFaintAndOffTheCard: the drifting words are decoration.
@@ -74,7 +79,6 @@ func TestCloudWordsStayFaintAndOffTheCard(t *testing.T) {
 func TestCloudDoesNotFlash(t *testing.T) { flashCheck(t, cloudVariants()) }
 
 func TestCloudFitsEverySize(t *testing.T) {
-	t.Parallel()
 	reports := map[string]stats.Report{"wide": wideReport(), "weird": weirdReport()}
 	for _, v := range cloudVariants() {
 		reports[v.name] = v.r

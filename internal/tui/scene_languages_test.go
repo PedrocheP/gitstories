@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// languages scene (and the helpers the projects scene shares).
+
 import (
 	"fmt"
 	"math"
@@ -61,11 +66,12 @@ func languageVariants() []waveCVariant {
 }
 
 // waveCContrast measures every variant at every size, theme, entry point
-// and clock, as TestScenesKeepTextReadable does; it returns the lowest
-// ratio seen for text that meets the rule on its own background.
-func waveCContrast(t *testing.T, variants []waveCVariant) float64 {
+// and clock, as TestScenesKeepTextReadable does (one parallel subtest per
+// theme and size); it logs the lowest ratio seen for text that meets the
+// rule on its own background under the label.
+func waveCContrast(t *testing.T, label string, variants []waveCVariant) {
 	t.Helper()
-	minSeen := math.Inf(1)
+	low := newLowestSeen(t, label)
 	clocks := []float64{0, 1.7, 13.3, 47.9}
 	if testing.Short() {
 		clocks = clocks[:2]
@@ -75,26 +81,27 @@ func waveCContrast(t *testing.T, variants []waveCVariant) float64 {
 		base := fx.ToRGB(th.Background)
 		for _, sz := range sceneSizes {
 			w, h := sz[0], sz[1]
-			for _, v := range variants {
-				m := sceneModel(v.r, th, Options{}, w, h)
-				i := storyIndex(t, m, v.id)
-				m.enter(i)
-				if m.sceneFor(i) == nil {
-					t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
-				}
-				for _, pos := range []float64{0.35, 1} {
-					for _, clock := range clocks {
-						m.pos, m.clock = pos, clock
-						out := m.Render()
-						plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
-						where := fmt.Sprintf("%s %v %s/%s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
-						minSeen = min(minSeen, checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+			sub(t, fmt.Sprintf("%s/%dx%d", name, w, h), func(t *testing.T) {
+				for _, v := range variants {
+					m := sceneModel(v.r, th, Options{}, w, h)
+					i := storyIndex(t, m, v.id)
+					m.enter(i)
+					if m.sceneFor(i) == nil {
+						t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
+					}
+					for _, pos := range []float64{0.35, 1} {
+						for _, clock := range clocks {
+							m.pos, m.clock = pos, clock
+							out := m.Render()
+							plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
+							where := fmt.Sprintf("%s %v %s/%s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
+							low.see(checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+						}
 					}
 				}
-			}
+			})
 		}
 	}
-	return minSeen
 }
 
 // waveCFlash watches a story come in and settle at 60 fps and returns the
@@ -109,28 +116,13 @@ func waveCFlash(t *testing.T, v waveCVariant, th Theme, w, h int) int {
 	m := sceneModel(v.r, th, Options{}, w, h)
 	m.enter(storyIndex(t, m, v.id))
 	n := int(secs * fps)
-	series := make([][]float64, 2*w*h)
+	series := newFlashSeries(w, h, n)
 	for f := range n {
 		m.pos, m.clock = math.Min(1, float64(f)/fps/0.8), 5+float64(f)/fps
 		looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
-		for i, l := range looks {
-			top, bot := fx.Luminance(l.Bg), fx.Luminance(l.Bg)
-			switch l.Text {
-			case "▀":
-				top = fx.Luminance(l.Fg)
-			case " ", "":
-			default:
-				top = 0.8*top + 0.2*fx.Luminance(l.Fg)
-				bot = top
-			}
-			series[2*i] = append(series[2*i], top)
-			series[2*i+1] = append(series[2*i+1], bot)
-		}
+		series.add(looks)
 	}
-	worst := 0
-	for _, s := range series {
-		worst = max(worst, fx.Swings(s, fps))
-	}
+	worst, _ := series.worst(fps, nil)
 	return worst
 }
 
@@ -139,30 +131,33 @@ func waveCFlash(t *testing.T, v waveCVariant, th Theme, w, h int) int {
 // always h lines.
 func waveCFits(t *testing.T, variants []waveCVariant) {
 	t.Helper()
+	t.Parallel()
 	sizes := [][2]int{{60, 20}, {80, 24}, {100, 30}, {120, 40}, {132, 43}, {200, 60}, {300, 100}, {79, 24}, {80, 23}, {20, 5}}
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		th := kvTheme(t, kv)
-		for _, v := range variants {
-			for _, sz := range sizes {
-				m := sceneModel(v.r, th, Options{}, sz[0], sz[1])
-				i := storyIndex(t, m, v.id)
-				for _, p := range []float64{0, 0.4, 1} {
-					for _, tr := range []float64{-1, 0.5} {
-						mi := m
-						if tr >= 0 {
-							mi.enter(i - 1)
-							mi.pos = 1
-							nm, _ := mi.goTo(i)
-							mi = nm.(Model)
-							mi.trans.elapsed = tr * mi.trans.link.Duration()
-						} else {
-							mi.enter(i)
+		for _, sz := range sizes {
+			sub(t, fmt.Sprintf("%s/%dx%d", thName, sz[0], sz[1]), func(t *testing.T) {
+				for _, v := range variants {
+					m := sceneModel(v.r, th, Options{}, sz[0], sz[1])
+					i := storyIndex(t, m, v.id)
+					for _, p := range []float64{0, 0.4, 1} {
+						for _, tr := range []float64{-1, 0.5} {
+							mi := m
+							if tr >= 0 {
+								mi.enter(i - 1)
+								mi.pos = 1
+								nm, _ := mi.goTo(i)
+								mi = nm.(Model)
+								mi.trans.elapsed = tr * mi.trans.link.Duration()
+							} else {
+								mi.enter(i)
+							}
+							mi.pos, mi.clock = p, 2.9+float64(i)
+							checkFits(t, mi, v.name, sz, i, p)
 						}
-						mi.pos, mi.clock = p, 2.9+float64(i)
-						checkFits(t, mi, v.name, sz, i, p)
 					}
 				}
-			}
+			})
 		}
 	}
 }
@@ -171,6 +166,7 @@ func waveCFits(t *testing.T, variants []waveCVariant) {
 // byte for byte, for every variant; Full shows the scene.
 func waveCStatic(t *testing.T, variants []waveCVariant) {
 	t.Helper()
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
 		for _, sz := range sceneSizes {
@@ -205,6 +201,7 @@ func waveCStatic(t *testing.T, variants []waveCVariant) {
 // the scene.
 func waveCDeterministic(t *testing.T, variants []waveCVariant) {
 	t.Helper()
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
 		a := sceneModel(v.r, th, Options{}, 120, 40)
@@ -225,21 +222,22 @@ func waveCDeterministic(t *testing.T, variants []waveCVariant) {
 
 func TestLanguagesSceneKeepsTextReadable(t *testing.T) {
 	t.Parallel()
-	low := waveCContrast(t, languageVariants())
-	t.Logf("liquid: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
+	waveCContrast(t, "liquid", languageVariants())
 }
 
 func TestLanguagesSceneDoesNotFlash(t *testing.T) {
 	t.Parallel()
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		th := kvTheme(t, kv)
 		for _, v := range languageVariants()[:3] {
 			for _, sz := range [][2]int{{80, 24}, {120, 40}} {
-				worst := waveCFlash(t, v, th, sz[0], sz[1])
-				t.Logf("liquid %s %v: worst %d swings/s", v.name, sz, worst)
-				if worst > 2*fx.MaxHz {
-					t.Errorf("liquid %s %v: %d swings in a second", v.name, sz, worst)
-				}
+				sub(t, fmt.Sprintf("%s/%s/%dx%d", thName, v.name, sz[0], sz[1]), func(t *testing.T) {
+					worst := waveCFlash(t, v, th, sz[0], sz[1])
+					t.Logf("liquid %s %v: worst %d swings/s", v.name, sz, worst)
+					if worst > 2*fx.MaxHz {
+						t.Errorf("liquid %s %v: %d swings in a second", v.name, sz, worst)
+					}
+				})
 			}
 		}
 	}

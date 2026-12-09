@@ -38,6 +38,16 @@ func lum(c RGB) float64 {
 	return 0.2126*linear[c.R] + 0.7152*linear[c.G] + 0.0722*linear[c.B]
 }
 
+// LuminanceRGB is Luminance for an RGB, without boxing it in an interface.
+func LuminanceRGB(c RGB) float64 { return lum(c) }
+
+// ContrastRGB is Contrast for two RGB colours, without boxing them.
+func ContrastRGB(a, b RGB) float64 { return contrastL(lum(a), lum(b)) }
+
+// ContrastLum is the contrast ratio of two relative luminances (as
+// Luminance gives them).
+func ContrastLum(la, lb float64) float64 { return contrastL(la, lb) }
+
 // Contrast is the WCAG contrast ratio of two colours, 1 (none) … 21.
 func Contrast(a, b color.Color) float64 { return contrastL(Luminance(a), Luminance(b)) }
 

@@ -76,7 +76,16 @@ func resolvePen(pen string) penLook {
 			p = penLook{}
 			continue
 		}
-		toks := strings.Split(params, ";")
+		var tbuf [16]string
+		toks := tbuf[:0]
+		for {
+			tok, rest, more := strings.Cut(params, ";")
+			toks = append(toks, tok)
+			if !more {
+				break
+			}
+			params = rest
+		}
 		num := func(k int) int {
 			if k >= len(toks) {
 				return 0

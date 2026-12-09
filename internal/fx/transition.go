@@ -3,6 +3,7 @@ package fx
 import (
 	"math"
 	"math/rand/v2"
+	"sync"
 )
 
 // Direction is which way a transition moves.
@@ -66,18 +67,62 @@ func wipePick(w, h int, p float64, dir Direction) func(x, y int) (int, int) {
 // Dissolve swaps cells from `from` to `to` in a fixed random order (seeded),
 // linearly.
 func Dissolve(from, to string, w, h int, p float64, seed uint64) string {
-	return mix(from, to, w, h, dissolvePick(w, p, seed))
+	return mix(from, to, w, h, dissolvePick(w, h, p, seed))
 }
 
-func dissolvePick(w int, p float64, seed uint64) func(x, y int) (int, int) {
-	p = Clamp01(p)
-	var r rand.PCG
-	return func(x, y int) (int, int) {
-		if p >= 1 {
-			return 1, x
+// dissolveKey says which fixed random order a dissolve uses.
+type dissolveKey struct {
+	seed uint64
+	w, h int
+}
+
+// dissolveOrder keeps the random order of the last few dissolves (it is
+// the same on every frame of one transition).
+var dissolveOrder struct {
+	sync.Mutex
+	keys []dissolveKey
+	vals [][]float64
+}
+
+// thresholds are the cells' fixed random numbers in [0, 1): a cell has
+// switched once the progress passes its number.
+func thresholds(seed uint64, w, h int) []float64 {
+	key := dissolveKey{seed, w, h}
+	d := &dissolveOrder
+	d.Lock()
+	for i, k := range d.keys {
+		if k == key {
+			v := d.vals[i]
+			d.Unlock()
+			return v
 		}
-		r.Seed(seed, uint64(y*w+x))
-		if float64(r.Uint64()>>11)/(1<<53) < p {
+	}
+	d.Unlock()
+	v := make([]float64, w*h)
+	var r rand.PCG
+	for y := range h {
+		for x := range w {
+			r.Seed(seed, uint64(y*w+x))
+			v[y*w+x] = float64(r.Uint64()>>11) / (1 << 53)
+		}
+	}
+	d.Lock()
+	if len(d.keys) >= 3 {
+		d.keys, d.vals = d.keys[1:], d.vals[1:]
+	}
+	d.keys, d.vals = append(d.keys, key), append(d.vals, v)
+	d.Unlock()
+	return v
+}
+
+func dissolvePick(w, h int, p float64, seed uint64) func(x, y int) (int, int) {
+	p = Clamp01(p)
+	if p >= 1 {
+		return func(x, _ int) (int, int) { return 1, x }
+	}
+	thr := thresholds(seed, w, h)
+	return func(x, y int) (int, int) {
+		if thr[y*w+x] < p {
 			return 1, x
 		}
 		return 0, x
@@ -99,7 +144,8 @@ func mix(from, to string, w, h int, pick func(x, y int) (src, sx int)) string {
 func mixFrames(a, b *frame, pick func(x, y int) (src, sx int)) string {
 	w, h := a.w, a.h
 	pens := make([]string, 0, len(a.pens)+len(b.pens))
-	out := frame{w: w, h: h, cells: make([]pcell, w*h), pens: append(append(pens, a.pens...), b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
+	out := frame{w: w, h: h, cells: getCells(w * h), pens: append(append(pens, a.pens...), b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
+	defer putCells(out.cells)
 	shift := uint16(len(a.pens))
 	for y := range h {
 		for x := range w {

@@ -1,7 +1,13 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// summary scene, every persona.
+
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/PedrocheP/gitstories/internal/fx"
@@ -30,17 +36,18 @@ func TestSummarySceneKeepsTextReadable(t *testing.T) {
 	for _, p := range allPersonas {
 		vs = append(vs, sceneVariant{p, "summary", withPersona(p), nil})
 	}
-	low := checkSceneContrast(t, vs)
-	t.Logf("summary: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
+	checkSceneContrast(t, "summary", vs)
 }
 
 func TestSummarySceneDoesNotFlash(t *testing.T) {
 	t.Parallel()
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			for _, p := range []string{stats.PersonaNightOwl, stats.PersonaEarlyBird} {
-				worst := checkSceneFlash(t, sceneVariant{p, "summary", withPersona(p), nil}, kv, sz[0], sz[1], 7)
-				t.Logf("summary %s %v: worst %d swings/s", p, sz, worst)
+				sub(t, fmt.Sprintf("%s/%dx%d/%s", thName, sz[0], sz[1], p), func(t *testing.T) {
+					worst := checkSceneFlash(t, sceneVariant{p, "summary", withPersona(p), nil}, kv, sz[0], sz[1], 7)
+					t.Logf("summary %s %v: worst %d swings/s", p, sz, worst)
+				})
 			}
 		}
 	}

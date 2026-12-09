@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/PedrocheP/gitstories/internal/fx"
@@ -232,8 +231,8 @@ func (c canvas) bar(frac float64, width int, p float64, col color.Color) string 
 func (c canvas) barRows(rows []barRow, width int, p float64) string {
 	labelW, valueW := 0, 0
 	for _, r := range rows {
-		labelW = max(labelW, lipgloss.Width(r.label))
-		valueW = max(valueW, lipgloss.Width(r.value))
+		labelW = max(labelW, fx.Width(r.label))
+		valueW = max(valueW, fx.Width(r.value))
 	}
 	labelW = min(labelW, max(8, width/3))
 	barW := width - labelW - 2

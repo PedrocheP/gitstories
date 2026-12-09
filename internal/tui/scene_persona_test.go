@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// persona stage and the helpers the cloud scene shares.
+
 import (
 	"fmt"
 	"math"
@@ -75,50 +80,52 @@ func cloudVariants() []waveBVariant {
 }
 
 // measureContrast is TestScenesKeepTextReadable for the given variants:
-// every theme, size, animation point and clock; it returns the lowest
-// ratio seen.
-func measureContrast(t *testing.T, variants []waveBVariant) float64 {
+// every theme, size, animation point and clock (one parallel subtest per
+// theme and size); it logs the lowest ratio seen under the label.
+func measureContrast(t *testing.T, label string, variants []waveBVariant) {
 	t.Helper()
 	themes := map[string]map[string]string{"dark": darkKV, "light": lightKV, "dim": dimKV}
-	minSeen := math.Inf(1)
+	low := newLowestSeen(t, label)
 	for name, kv := range themes {
 		th := kvTheme(t, kv)
 		base := fx.ToRGB(th.Background)
 		for _, sz := range sceneSizes {
 			w, h := sz[0], sz[1]
-			for _, v := range variants {
-				m := sceneModel(v.r, th, Options{}, w, h)
-				i := storyIndex(t, m, v.id)
-				m.enter(i)
-				if m.sceneFor(i) == nil {
-					t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
-				}
-				for _, pos := range []float64{0.05, 0.35, 0.7, 1} {
-					for _, clock := range []float64{0, 1.7, 13.3, 61.9} {
-						m.pos, m.clock = pos, clock
-						m = m.withHold()
-						out := m.Render()
-						plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
-						where := fmt.Sprintf("%s %v %s %s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
-						minSeen = min(minSeen, checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+			sub(t, fmt.Sprintf("%s/%dx%d", name, w, h), func(t *testing.T) {
+				for _, v := range variants {
+					m := sceneModel(v.r, th, Options{}, w, h)
+					i := storyIndex(t, m, v.id)
+					m.enter(i)
+					if m.sceneFor(i) == nil {
+						t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
+					}
+					for _, pos := range []float64{0.05, 0.35, 0.7, 1} {
+						for _, clock := range []float64{0, 1.7, 13.3, 61.9} {
+							m.pos, m.clock = pos, clock
+							m = m.withHold()
+							out := m.Render()
+							plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
+							where := fmt.Sprintf("%s %v %s %s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
+							low.see(checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+						}
 					}
 				}
-			}
+			})
 		}
 	}
-	return minSeen
 }
 
 // TestStageKeepsTextReadable: every persona's stage keeps every text cell
 // at 4.5:1 (3:1 for block glyphs) against everything around it.
 func TestStageKeepsTextReadable(t *testing.T) {
 	t.Parallel()
-	t.Logf("stage: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", measureContrast(t, stageVariants()))
+	measureContrast(t, "stage", stageVariants())
 }
 
 // flashCheck is TestScenesDoNotFlash for the given variants.
 func flashCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
+	t.Parallel()
 	const fps = 60.0
 	secs := 2.0
 	if testing.Short() {
@@ -128,39 +135,24 @@ func flashCheck(t *testing.T, variants []waveBVariant) {
 	for _, v := range variants {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			w, h := sz[0], sz[1]
-			m := sceneModel(v.r, th, Options{}, w, h)
-			m.enter(storyIndex(t, m, v.id))
-			n := int(secs * fps)
-			series := make([][]float64, 2*w*h)
-			for f := range n {
-				// The entry (curtain, lights, confetti) counts too.
-				m.pos, m.clock = math.Min(1, float64(f)/fps/0.8), 5+float64(f)/fps
-				m = m.withHold()
-				looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
-				for i, l := range looks {
-					top, bot := fx.Luminance(l.Bg), fx.Luminance(l.Bg)
-					switch l.Text {
-					case "▀":
-						top = fx.Luminance(l.Fg)
-					case " ", "":
-					default:
-						top = 0.8*top + 0.2*fx.Luminance(l.Fg)
-						bot = top
-					}
-					series[2*i] = append(series[2*i], top)
-					series[2*i+1] = append(series[2*i+1], bot)
+			sub(t, fmt.Sprintf("%s/%dx%d", v.name, w, h), func(t *testing.T) {
+				m := sceneModel(v.r, th, Options{}, w, h)
+				m.enter(storyIndex(t, m, v.id))
+				n := int(secs * fps)
+				series := newFlashSeries(w, h, n)
+				for f := range n {
+					// The entry (curtain, lights, confetti) counts too.
+					m.pos, m.clock = math.Min(1, float64(f)/fps/0.8), 5+float64(f)/fps
+					m = m.withHold()
+					looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
+					series.add(looks)
 				}
-			}
-			worst, at := 0, 0
-			for i, s := range series {
-				if n := fx.Swings(s, fps); n > worst {
-					worst, at = n, i
+				worst, at := series.worst(fps, nil)
+				t.Logf("%s %s %v: worst %d swings/s (half cell %d,%d)", v.id, v.name, sz, worst, (at/2)%w, at/2/w)
+				if worst > 2*fx.MaxHz {
+					t.Errorf("%s %s %v: %d swings in a second", v.id, v.name, sz, worst)
 				}
-			}
-			t.Logf("%s %s %v: worst %d swings/s (half cell %d,%d)", v.id, v.name, sz, worst, (at/2)%w, at/2/w)
-			if worst > 2*fx.MaxHz {
-				t.Errorf("%s %s %v: %d swings in a second", v.id, v.name, sz, worst)
-			}
+			})
 		}
 	}
 }
@@ -172,36 +164,38 @@ func TestStageDoesNotFlash(t *testing.T) { flashCheck(t, stageVariants()) }
 // transition into it.
 func fitCheck(t *testing.T, id string, reports map[string]stats.Report) {
 	t.Helper()
+	t.Parallel()
 	sizes := [][2]int{{60, 20}, {80, 24}, {100, 30}, {120, 40}, {132, 43}, {200, 60}, {300, 100}, {79, 24}, {80, 23}, {20, 5}}
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		th := kvTheme(t, kv)
-		for name, r := range reports {
-			for _, sz := range sizes {
-				m := sceneModel(r, th, Options{}, sz[0], sz[1])
-				i := storyIndex(t, m, id)
-				for _, p := range []float64{0, 0.4, 1} {
-					for _, tr := range []float64{-1, 0.5} {
-						mi := m
-						if tr >= 0 && i > 0 {
-							mi.enter(i - 1)
-							mi.pos = 1
-							nm, _ := mi.goTo(i)
-							mi = nm.(Model)
-							mi.trans.elapsed = tr * mi.trans.link.Duration()
-						} else {
-							mi.enter(i)
+		for _, sz := range sizes {
+			sub(t, fmt.Sprintf("%s/%dx%d", thName, sz[0], sz[1]), func(t *testing.T) {
+				for name, r := range reports {
+					m := sceneModel(r, th, Options{}, sz[0], sz[1])
+					i := storyIndex(t, m, id)
+					for _, p := range []float64{0, 0.4, 1} {
+						for _, tr := range []float64{-1, 0.5} {
+							mi := m
+							if tr >= 0 && i > 0 {
+								mi.enter(i - 1)
+								mi.pos = 1
+								nm, _ := mi.goTo(i)
+								mi = nm.(Model)
+								mi.trans.elapsed = tr * mi.trans.link.Duration()
+							} else {
+								mi.enter(i)
+							}
+							mi.pos, mi.clock = p, 2.9+float64(i)
+							checkFits(t, mi, name, sz, i, p)
 						}
-						mi.pos, mi.clock = p, 2.9+float64(i)
-						checkFits(t, mi, name, sz, i, p)
 					}
 				}
-			}
+			})
 		}
 	}
 }
 
 func TestStageFitsEverySize(t *testing.T) {
-	t.Parallel()
 	reports := map[string]stats.Report{"one": oneCommit(), "wide": wideReport(), "weird": weirdReport()}
 	for _, v := range stageVariants() {
 		reports[v.name] = v.r
@@ -213,6 +207,7 @@ func TestStageFitsEverySize(t *testing.T) {
 // it, and a settled scene keeps ticking.
 func deterministicCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
 		a := sceneModel(v.r, th, Options{}, 120, 40)
@@ -240,6 +235,7 @@ func TestStageIsDeterministic(t *testing.T) { deterministicCheck(t, stageVariant
 // byte for byte, with no scene; full motion shows one.
 func staticCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
 		for _, sz := range sceneSizes {

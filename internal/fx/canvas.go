@@ -3,6 +3,7 @@ package fx
 import (
 	"image/color"
 	"math"
+	"sync"
 )
 
 // Canvas is the picture of a scene: a bold, full-colour background for a
@@ -40,6 +41,25 @@ func NewCanvas(w, h int, base color.Color) *Canvas {
 	c.Clear()
 	return c
 }
+
+var canvasPool sync.Pool
+
+// AcquireCanvas is NewCanvas reusing the memory of a canvas given back with
+// Release: for code that paints one canvas per frame.
+func AcquireCanvas(w, h int, base color.Color) *Canvas {
+	w, h = max(w, 0), max(h, 0)
+	if c, ok := canvasPool.Get().(*Canvas); ok && cap(c.px) >= w*h*2 && cap(c.marks) >= w*h {
+		c.W, c.H, c.Base = w, h, ToRGB(base)
+		c.px, c.marks = c.px[:w*h*2], c.marks[:w*h]
+		c.Clear()
+		return c
+	}
+	return NewCanvas(w, h, base)
+}
+
+// Release gives c back for AcquireCanvas to reuse; c must not be used
+// afterwards.
+func (c *Canvas) Release() { canvasPool.Put(c) }
 
 // PW and PH are the canvas size in pixels.
 func (c *Canvas) PW() int { return c.W }

@@ -1,5 +1,11 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// intro, commits and summary scenes: every size, dark/light/dim theme, entry
+// point and clock.
+
 import (
 	"fmt"
 	"math"
@@ -29,38 +35,40 @@ var sceneThemes = map[string]map[string]string{"dark": darkKV, "light": lightKV,
 
 // checkSceneContrast is TestScenesKeepTextReadable for the given variants:
 // every size, the dark, light and dim themes, several points of the
-// story's entry and several clocks. It returns the lowest contrast seen.
-func checkSceneContrast(t *testing.T, vs []sceneVariant) float64 {
+// story's entry and several clocks (one parallel subtest per theme and
+// size). It logs the lowest contrast seen under the label.
+func checkSceneContrast(t *testing.T, label string, vs []sceneVariant) {
 	t.Helper()
-	lowest := math.Inf(1)
+	low := newLowestSeen(t, label)
 	for name, kv := range sceneThemes {
 		th := kvTheme(t, kv)
 		base := fx.ToRGB(th.Background)
 		for _, sz := range sceneSizes {
 			w, h := sz[0], sz[1]
-			for _, v := range vs {
-				m := sceneModel(v.r, th, Options{}, w, h)
-				i := storyIndex(t, m, v.id)
-				m.enter(i)
-				if v.prep != nil {
-					v.prep(&m)
-				}
-				if m.sceneFor(i) == nil {
-					t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
-				}
-				for _, pos := range []float64{0.15, 0.35, 0.6, 1} {
-					for _, clock := range []float64{0, 1.7, 6.4, 13.3, 47.9} {
-						m.pos, m.clock = pos, clock
-						out := m.Render()
-						plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
-						where := fmt.Sprintf("%s %v %s/%s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
-						lowest = min(lowest, checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+			sub(t, fmt.Sprintf("%s/%dx%d", name, w, h), func(t *testing.T) {
+				for _, v := range vs {
+					m := sceneModel(v.r, th, Options{}, w, h)
+					i := storyIndex(t, m, v.id)
+					m.enter(i)
+					if v.prep != nil {
+						v.prep(&m)
+					}
+					if m.sceneFor(i) == nil {
+						t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
+					}
+					for _, pos := range []float64{0.15, 0.35, 0.6, 1} {
+						for _, clock := range []float64{0, 1.7, 6.4, 13.3, 47.9} {
+							m.pos, m.clock = pos, clock
+							out := m.Render()
+							plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
+							where := fmt.Sprintf("%s %v %s/%s t=%v clock %v", name, sz, v.id, v.name, pos, clock)
+							low.see(checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+						}
 					}
 				}
-			}
+			})
 		}
 	}
-	return lowest
 }
 
 // checkSceneFlash samples what the user sees of a story at 60 fps while
@@ -80,38 +88,19 @@ func checkSceneFlash(t *testing.T, v sceneVariant, kv map[string]string, w, h in
 		v.prep(&m)
 	}
 	n := int(secs * fps)
-	series := make([][]float64, 2*w*h)
+	series := newFlashSeries(w, h, n)
 	// Cells that are ever text: the story's own counters roll up there
 	// (a digit every frame), which is the story, not its scene.
-	text := make([]bool, w*h)
+	text := newTextCells(w, h)
 	for f := range n {
 		// The entry, as the spring plays it: settled after about a second.
 		m.pos, m.clock = math.Min(1, float64(f)/fps/0.9), start+float64(f)/fps
 		plain, _ := m.layout(m.stories[m.idx], m.canvasFor(m.idx, m.pos))
-		for i, l := range fx.Inspect(plain, w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background)) {
-			text[i] = text[i] || l.Solid
-		}
+		text.add(plain, th)
 		looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
-		for i, l := range looks {
-			top, bot := fx.Luminance(l.Bg), fx.Luminance(l.Bg)
-			switch l.Text {
-			case "▀":
-				top = fx.Luminance(l.Fg)
-			case " ", "":
-			default:
-				top = 0.8*top + 0.2*fx.Luminance(l.Fg)
-				bot = top
-			}
-			series[2*i] = append(series[2*i], top)
-			series[2*i+1] = append(series[2*i+1], bot)
-		}
+		series.add(looks)
 	}
-	worst := 0
-	for i, s := range series {
-		if !text[i/2] {
-			worst = max(worst, fx.Swings(s, fps))
-		}
-	}
+	worst, _ := series.worst(fps, text.mask)
 	if worst > 2*fx.MaxHz {
 		t.Errorf("%s/%s %v: %d swings in a second", v.id, v.name, [2]int{w, h}, worst)
 	}
@@ -123,42 +112,45 @@ func checkSceneFlash(t *testing.T, v sceneVariant, kv map[string]string, w, h in
 // it and out of it: never a line too long, always h lines.
 func checkSceneFits(t *testing.T, id string) {
 	t.Helper()
+	t.Parallel()
 	reports := map[string]stats.Report{
 		"sample": sampleReport(), "one": oneCommit(), "wide": wideReport(), "weird": weirdReport(),
 		"empty": {Year: 2026},
 	}
 	sizes := [][2]int{{60, 20}, {80, 24}, {100, 30}, {120, 40}, {132, 43}, {200, 60}, {300, 100}, {79, 24}, {80, 23}, {20, 5}}
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		th := kvTheme(t, kv)
-		for name, r := range reports {
-			for _, sz := range sizes {
-				m := sceneModel(r, th, Options{}, sz[0], sz[1])
-				i := storyIndex(t, m, id)
-				for _, p := range []float64{0, 0.4, 1} {
-					for _, tr := range []int{0, -1, 1} { // alone, coming from before, going on
-						mi := m
-						j := i + tr
-						switch {
-						case tr == 0 || j < 0 || j >= m.Len():
-							mi.enter(i)
-						case tr < 0: // from j into i
-							mi.enter(j)
-							mi.pos = 1
-							nm, _ := mi.goTo(i)
-							mi = nm.(Model)
-							mi.trans.elapsed = 0.5 * mi.trans.link.Duration()
-						default: // from i on to j
-							mi.enter(i)
-							mi.pos = 1
-							nm, _ := mi.goTo(j)
-							mi = nm.(Model)
-							mi.trans.elapsed = 0.5 * mi.trans.link.Duration()
+		for _, sz := range sizes {
+			sub(t, fmt.Sprintf("%s/%dx%d", thName, sz[0], sz[1]), func(t *testing.T) {
+				for name, r := range reports {
+					m := sceneModel(r, th, Options{}, sz[0], sz[1])
+					i := storyIndex(t, m, id)
+					for _, p := range []float64{0, 0.4, 1} {
+						for _, tr := range []int{0, -1, 1} { // alone, coming from before, going on
+							mi := m
+							j := i + tr
+							switch {
+							case tr == 0 || j < 0 || j >= m.Len():
+								mi.enter(i)
+							case tr < 0: // from j into i
+								mi.enter(j)
+								mi.pos = 1
+								nm, _ := mi.goTo(i)
+								mi = nm.(Model)
+								mi.trans.elapsed = 0.5 * mi.trans.link.Duration()
+							default: // from i on to j
+								mi.enter(i)
+								mi.pos = 1
+								nm, _ := mi.goTo(j)
+								mi = nm.(Model)
+								mi.trans.elapsed = 0.5 * mi.trans.link.Duration()
+							}
+							mi.pos, mi.clock = p, 2.9+float64(i)
+							checkFits(t, mi, name, sz, i, p)
 						}
-						mi.pos, mi.clock = p, 2.9+float64(i)
-						checkFits(t, mi, name, sz, i, p)
 					}
 				}
-			}
+			})
 		}
 	}
 }
@@ -167,6 +159,7 @@ func checkSceneFits(t *testing.T, id string) {
 // look, byte for byte, at any clock; full motion shows the scene.
 func checkSceneStatic(t *testing.T, id string, r stats.Report) {
 	t.Helper()
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		for _, sz := range sceneSizes {
@@ -198,6 +191,7 @@ func checkSceneStatic(t *testing.T, id string, r stats.Report) {
 // moves the scene; a settled scene keeps ticking.
 func checkSceneDeterministic(t *testing.T, id string) {
 	t.Helper()
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	a := sceneModel(sampleReport(), th, Options{}, 120, 40)
 	b := sceneModel(sampleReport(), th, Options{}, 120, 40)
@@ -253,20 +247,21 @@ func TestIntroSceneKeepsTextReadable(t *testing.T) {
 	t.Parallel()
 	few := sampleReport()
 	few.Scan = stats.Scan{Repos: 2, ReposWithCommits: 1, Projects: 2}
-	low := checkSceneContrast(t, []sceneVariant{
+	checkSceneContrast(t, "intro", []sceneVariant{
 		{"sample", "intro", sampleReport(), nil},
 		{"few repos", "intro", few, nil},
 		{"one", "intro", oneCommit(), nil},
 	})
-	t.Logf("intro: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
 }
 
 func TestIntroSceneDoesNotFlash(t *testing.T) {
 	t.Parallel()
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
-			worst := checkSceneFlash(t, sceneVariant{"sample", "intro", sampleReport(), nil}, kv, sz[0], sz[1], 0)
-			t.Logf("intro %v: worst %d swings/s", sz, worst)
+			sub(t, fmt.Sprintf("%s/%dx%d", thName, sz[0], sz[1]), func(t *testing.T) {
+				worst := checkSceneFlash(t, sceneVariant{"sample", "intro", sampleReport(), nil}, kv, sz[0], sz[1], 0)
+				t.Logf("intro %v: worst %d swings/s", sz, worst)
+			})
 		}
 	}
 }

@@ -5,8 +5,6 @@ import (
 	"math"
 	"strings"
 
-	"charm.land/lipgloss/v2"
-
 	"github.com/PedrocheP/gitstories/internal/fx"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
@@ -127,7 +125,7 @@ func summaryStory(c canvas) string {
 
 	keyW := 0
 	for _, row := range rows {
-		keyW = max(keyW, lipgloss.Width(row.k))
+		keyW = max(keyW, fx.Width(row.k))
 	}
 	shown := min(len(rows), int(phase(c.t, 0, 0.8)*float64(len(rows))+0.999))
 	lines := make([]string, shown)

@@ -9,12 +9,22 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/PedrocheP/gitstories/internal/fx"
 )
 
 // fit cuts s to at most w columns and h lines and pads it to exactly h lines,
 // so nothing a story draws can wrap or scroll the terminal.
 func fit(s string, w, h int) string {
-	lines := strings.Split(clip(s, w, h), "\n")
+	lines := strings.Split(s, "\n")
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	for i, l := range lines {
+		if fx.Width(l) > w {
+			lines[i] = ansi.Truncate(l, w, "")
+		}
+	}
 	for len(lines) < h {
 		lines = append(lines, "")
 	}
@@ -28,11 +38,85 @@ func clip(s string, w, h int) string {
 		lines = lines[:h]
 	}
 	for i, l := range lines {
-		if lipgloss.Width(l) > w {
+		if fx.Width(l) > w {
 			lines[i] = ansi.Truncate(l, w, "")
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// spaces is n spaces (none for n <= 0).
+func spaces(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return strings.Repeat(" ", n)
+}
+
+// placeHorizontal is lipgloss.PlaceHorizontal(width, lipgloss.Center, str)
+// (spaces around each line, the remainder on the left), measuring with
+// fx.Width.
+func placeHorizontal(width int, str string) string {
+	text := str
+	if strings.ContainsAny(text, "\t\r") {
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\t", "    "), "\r\n", "\n")
+	}
+	lines := strings.Split(text, "\n")
+	widths := make([]int, len(lines))
+	widest := 0
+	for i, l := range lines {
+		widths[i] = fx.Width(l)
+		widest = max(widest, widths[i])
+	}
+	gap := width - widest
+	if gap <= 0 {
+		return str
+	}
+	var b strings.Builder
+	b.Grow(len(text) + len(lines)*(gap+1))
+	for i, l := range lines {
+		total := gap + max(0, widest-widths[i])
+		split := int(math.Round(float64(total) * 0.5))
+		left := total - split
+		right := total - left
+		b.WriteString(spaces(left))
+		b.WriteString(l)
+		b.WriteString(spaces(right))
+		if i < len(lines)-1 {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+// place is lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center,
+// str), measuring with fx.Width.
+func place(width, height int, str string) string {
+	str = placeHorizontal(width, str)
+	gap := height - (strings.Count(str, "\n") + 1)
+	if gap <= 0 {
+		return str
+	}
+	text := str
+	if strings.ContainsAny(text, "\t\r") {
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\t", "    "), "\r\n", "\n")
+	}
+	empty := spaces(fx.Width(text))
+	split := int(math.Round(float64(gap) * 0.5))
+	top := gap - split
+	bottom := gap - top
+	var b strings.Builder
+	b.Grow(len(str) + (gap+1)*(len(empty)+1))
+	for range top {
+		b.WriteString(empty)
+		b.WriteByte('\n')
+	}
+	b.WriteString(str)
+	for range bottom {
+		b.WriteByte('\n')
+		b.WriteString(empty)
+	}
+	return b.String()
 }
 
 // stack joins blocks top to bottom with a blank line between them when they
@@ -69,7 +153,91 @@ func stack(h int, blocks ...string) string {
 
 // center renders text wrapped to w columns, each line centred.
 func center(w int, s string) string {
+	if out, ok := centerFast(w, s); ok {
+		return out
+	}
 	return lipgloss.NewStyle().Width(w).Align(lipgloss.Center).Render(s)
+}
+
+// styleOpen says whether line ends with a style still in effect (an SGR
+// sequence after the last reset). lipgloss closes such a style when it
+// wraps the line, so only lines that close their own are measured here.
+func styleOpen(line string) bool {
+	open := false
+	for i := 0; i+1 < len(line); i++ {
+		if line[i] != 0x1b || line[i+1] != '[' {
+			continue
+		}
+		j := i + 2
+		for j < len(line) && line[j] >= 0x30 && line[j] <= 0x3f {
+			j++
+		}
+		if j < len(line) && line[j] >= 0x40 && line[j] <= 0x7e {
+			if line[j] == 'm' {
+				p := line[i+2 : j]
+				open = !(p == "" || p == "0")
+			}
+			i = j
+		}
+	}
+	return open
+}
+
+// centerFast is center for text that needs no wrapping (no tabs or
+// carriage returns, every line at most w columns): each line gets spaces
+// on both sides, the odd one on the right. ok is false for anything else.
+func centerFast(w int, s string) (out string, ok bool) {
+	if w <= 0 || strings.ContainsAny(s, "\t\r") {
+		return "", false
+	}
+	lines := strings.Split(s, "\n")
+	widths := make([]int, len(lines))
+	for i, l := range lines {
+		if widths[i] = fx.Width(l); widths[i] > w || styleOpen(l) {
+			return "", false
+		}
+	}
+	var b strings.Builder
+	b.Grow(len(s) + len(lines)*(w+1))
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		gap := w - widths[i]
+		left := gap / 2
+		b.WriteString(spaces(left))
+		b.WriteString(l)
+		b.WriteString(spaces(left + gap%2))
+	}
+	return b.String(), true
+}
+
+// padBlock is lipgloss.NewStyle().Width(fx.Width(s)).Render(s) for text
+// without tabs or carriage returns: every line padded on the right to the
+// widest.
+func padBlock(s string) (out string, ok bool) {
+	if strings.ContainsAny(s, "\t\r") {
+		return "", false
+	}
+	lines := strings.Split(s, "\n")
+	widths := make([]int, len(lines))
+	widest := 0
+	for i, l := range lines {
+		if widths[i] = fx.Width(l); styleOpen(l) {
+			return "", false
+		}
+		widest = max(widest, widths[i])
+	}
+	var b strings.Builder
+	b.Grow(len(s) + len(lines)*widest)
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(l)
+		b.WriteString(spaces(widest - widths[i]))
+	}
+	return b.String(), true
 }
 
 func fg(c color.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(c) }
@@ -178,12 +346,15 @@ func centerBlock(w int, s string) string {
 	if s == "" {
 		return ""
 	}
-	return center(w, lipgloss.NewStyle().Width(lipgloss.Width(s)).Render(s))
+	if out, ok := padBlock(s); ok {
+		return center(w, out)
+	}
+	return center(w, lipgloss.NewStyle().Width(fx.Width(s)).Render(s))
 }
 
 // padLeft right-aligns s in w columns.
 func padLeft(s string, w int) string {
-	if n := w - lipgloss.Width(s); n > 0 {
+	if n := w - fx.Width(s); n > 0 {
 		return strings.Repeat(" ", n) + s
 	}
 	return s
@@ -191,7 +362,7 @@ func padLeft(s string, w int) string {
 
 // padRight left-aligns s in w columns.
 func padRight(s string, w int) string {
-	if n := w - lipgloss.Width(s); n > 0 {
+	if n := w - fx.Width(s); n > 0 {
 		return s + strings.Repeat(" ", n)
 	}
 	return s
@@ -214,7 +385,7 @@ func columns(rows [][]string) []string {
 			if i == len(widths) {
 				widths = append(widths, 0)
 			}
-			widths[i] = max(widths[i], lipgloss.Width(cell))
+			widths[i] = max(widths[i], fx.Width(cell))
 		}
 	}
 	out := make([]string, len(rows))

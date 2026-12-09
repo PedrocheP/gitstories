@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// projects scene.
+
 import (
 	"fmt"
 	"math"
@@ -37,21 +42,22 @@ func projectVariants() []waveCVariant {
 
 func TestProjectsSceneKeepsTextReadable(t *testing.T) {
 	t.Parallel()
-	low := waveCContrast(t, projectVariants())
-	t.Logf("orbit: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
+	waveCContrast(t, "orbit", projectVariants())
 }
 
 func TestProjectsSceneDoesNotFlash(t *testing.T) {
 	t.Parallel()
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		th := kvTheme(t, kv)
 		for _, v := range []waveCVariant{projectVariants()[0], projectVariants()[3]} {
 			for _, sz := range [][2]int{{80, 24}, {120, 40}} {
-				worst := waveCFlash(t, v, th, sz[0], sz[1])
-				t.Logf("orbit %s %v: worst %d swings/s", v.name, sz, worst)
-				if worst > 2*fx.MaxHz {
-					t.Errorf("orbit %s %v: %d swings in a second", v.name, sz, worst)
-				}
+				sub(t, fmt.Sprintf("%s/%s/%dx%d", thName, v.name, sz[0], sz[1]), func(t *testing.T) {
+					worst := waveCFlash(t, v, th, sz[0], sz[1])
+					t.Logf("orbit %s %v: worst %d swings/s", v.name, sz, worst)
+					if worst > 2*fx.MaxHz {
+						t.Errorf("orbit %s %v: %d swings in a second", v.name, sz, worst)
+					}
+				})
 			}
 		}
 	}

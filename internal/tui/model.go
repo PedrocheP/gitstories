@@ -15,7 +15,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/harmonica"
 
 	"github.com/PedrocheP/gitstories/internal/card"
@@ -467,7 +466,7 @@ func (m Model) Render() string {
 	}
 	if w < MinWidth || h < MinHeight {
 		msg := fmt.Sprintf(m.txt.TooSmall, MinWidth, MinHeight, w, h)
-		return fit(lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, center(w, msg)), w, h)
+		return fit(place(w, h, center(w, msg)), w, h)
 	}
 
 	screen := m.screen()
@@ -548,7 +547,7 @@ func (m Model) layout(st story, c canvas) (out, body string) {
 	w, h := m.w, m.h
 	bodyH := h - 3
 	body = st.render(c)
-	body = lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(body, c.w, bodyH))
+	body = place(w, bodyH, clip(body, c.w, bodyH))
 
 	help := m.txt.KeysHelp
 	switch {
@@ -558,7 +557,7 @@ func (m Model) layout(st story, c canvas) (out, body string) {
 		help = m.txt.KeysHelpLast
 	}
 	footer := fmt.Sprintf("%d/%d   %s", m.idx+1, len(m.stories), help)
-	footer = lipgloss.PlaceHorizontal(w, lipgloss.Center, fg(m.th.Muted).Render(footer))
+	footer = placeHorizontal(w, fg(m.th.Muted).Render(footer))
 
 	return fit(strings.Join([]string{m.progressBar(w), "", body, footer}, "\n"), w, h), body
 }
