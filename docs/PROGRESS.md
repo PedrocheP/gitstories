@@ -219,3 +219,33 @@ subagents in separate worktrees (merged via `fix/review`):
   huge repos, #9 years 1970/71, #10 partial-clone detection, #11 shallow memory,
   #14 Windows displayPath and `--` as flag value. GitHub data (opt-in) is noted
   in docs/SCOPE.md.
+
+## F6: visual overhaul (branch `visual`, 2026-12-09)
+
+Triggered by beta feedback ("flat", "ugly", legend contradiction). Built by
+subagents in separate worktrees, merged into `visual`; not on `main` yet.
+
+- **Wave 0 (`internal/fx`):** global clock, Motion (Full/Reduced/Off), adaptive
+  tick, particle and transition engine, colour profile. Gating: at least 80x24,
+  256 colours, known background colour.
+- **Wave 1:** scene framework (`Scene` per story, palette derived from the
+  theme), shape primitives, linked transitions (iris, stripes, blinds, morph,
+  dissolve), the spotlight rule (a scrim behind text, WCAG >= 4.5:1 measured
+  by tests, no flashing above 3 Hz) and the Streak ("fire") and Rhythm
+  ("sky of the day") scenes. Written up in `docs/ART-DIRECTION.md`.
+- **Wave 2:** the other nine scenes in four parallel worktrees: Intro, Commits,
+  Summary; Persona (six worlds) and Words; Languages and Projects; Lines and
+  Vs-last-year. Each owns its story file and registers its transition links
+  from its own `init()`.
+- **Built-in themes:** a dark and a light preset (Catppuccin Mocha and Latte,
+  MIT) with a full palette, used when there is no Omarchy theme, so scenes run
+  on Windows, macOS and plain Linux. `--theme auto|ansi|dark|light` and
+  `GITSTORIES_THEME`. The presets paint every cell, so the look does not depend
+  on the terminal's own colours. `NO_COLOR` and `--no-motion` keep the old ANSI
+  look byte for byte.
+- **Tests:** contrast, flash-rate and fit tests over every scene, size, clock
+  and theme. They ran for ~12 min sequentially under `-race`; now parallel
+  (~6.5 min on 12 cores) with explicit CI timeouts (25 min race, 15 min other).
+- **Open:** frames in the middle of a transition cost ~7 ms at 200x60 (target
+  4 ms), under way. Nobody has judged the look on macOS; Windows testers have
+  not yet seen the new build (beta.3 is packaged, not sent).
