@@ -15,13 +15,13 @@ import (
 // Tests of the wave-2B scenes: Persona's "stage" and Words' "cloud". They
 // reuse the helpers of scene_test.go (sceneModel, checkContrast…).
 
-var allPersonas = []string{
+var waveBPersonas = []string{
 	stats.PersonaNightOwl, stats.PersonaEarlyBird, stats.PersonaWeekendWarrior,
 	stats.PersonaStreakMachine, stats.PersonaCodeSurgeon, stats.PersonaSteadyShipper,
 }
 
-// withPersona is the sample report earning persona id (with its metric).
-func withPersona(id string) stats.Report {
+// waveBWithPersona is the sample report earning persona id (with its metric).
+func waveBWithPersona(id string) stats.Report {
 	r := sampleReport()
 	p := stats.Persona{ID: id}
 	switch id {
@@ -43,21 +43,21 @@ func withPersona(id string) stats.Report {
 	return r
 }
 
-// sceneVariant is one story of wave 2B with one report.
-type sceneVariant struct {
+// waveBVariant is one story of wave 2B with one report.
+type waveBVariant struct {
 	id, name string
 	r        stats.Report
 }
 
-func stageVariants() []sceneVariant {
-	var vs []sceneVariant
-	for _, id := range allPersonas {
-		vs = append(vs, sceneVariant{"persona", id, withPersona(id)})
+func stageVariants() []waveBVariant {
+	var vs []waveBVariant
+	for _, id := range waveBPersonas {
+		vs = append(vs, waveBVariant{"persona", id, waveBWithPersona(id)})
 	}
 	return vs
 }
 
-func cloudVariants() []sceneVariant {
+func cloudVariants() []waveBVariant {
 	many := sampleReport()
 	many.Words.Top = []stats.WordCount{
 		{Word: "refactor", Count: 120}, {Word: "añadir", Count: 90}, {Word: "tests", Count: 70},
@@ -68,7 +68,7 @@ func cloudVariants() []sceneVariant {
 	one.Words.Top = []stats.WordCount{{Word: "init", Count: 1}}
 	kinds := sampleReport()
 	kinds.Words.Top = nil
-	return []sceneVariant{
+	return []waveBVariant{
 		{"words", "sample", sampleReport()}, {"words", "many", many},
 		{"words", "one", one}, {"words", "kinds only", kinds},
 	}
@@ -77,7 +77,7 @@ func cloudVariants() []sceneVariant {
 // measureContrast is TestScenesKeepTextReadable for the given variants:
 // every theme, size, animation point and clock; it returns the lowest
 // ratio seen.
-func measureContrast(t *testing.T, variants []sceneVariant) float64 {
+func measureContrast(t *testing.T, variants []waveBVariant) float64 {
 	t.Helper()
 	themes := map[string]map[string]string{"dark": darkKV, "light": lightKV, "dim": dimKV}
 	minSeen := math.Inf(1)
@@ -116,7 +116,7 @@ func TestStageKeepsTextReadable(t *testing.T) {
 }
 
 // flashCheck is TestScenesDoNotFlash for the given variants.
-func flashCheck(t *testing.T, variants []sceneVariant) {
+func flashCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
 	const fps = 60.0
 	secs := 2.0
@@ -209,7 +209,7 @@ func TestStageFitsEverySize(t *testing.T) {
 
 // deterministicCheck: the same state draws the same frame, the clock moves
 // it, and a settled scene keeps ticking.
-func deterministicCheck(t *testing.T, variants []sceneVariant) {
+func deterministicCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
@@ -236,7 +236,7 @@ func TestStageIsDeterministic(t *testing.T) { deterministicCheck(t, stageVariant
 
 // staticCheck: Motion Off and a settled Reduced story are the static look,
 // byte for byte, with no scene; full motion shows one.
-func staticCheck(t *testing.T, variants []sceneVariant) {
+func staticCheck(t *testing.T, variants []waveBVariant) {
 	t.Helper()
 	th := kvTheme(t, darkKV)
 	for _, v := range variants {
@@ -274,8 +274,8 @@ func TestStageOffAndReducedAreStatic(t *testing.T) { staticCheck(t, stageVariant
 func TestStageWorldsAreDistinct(t *testing.T) {
 	th := kvTheme(t, darkKV)
 	seen := map[fx.RGB]string{}
-	for _, id := range allPersonas {
-		r := withPersona(id)
+	for _, id := range waveBPersonas {
+		r := waveBWithPersona(id)
 		m := sceneModel(r, th, Options{}, 120, 40)
 		c := m.canvasFor(storyIndex(t, m, "persona"), 1)
 		col := stageColors(c)
@@ -301,7 +301,7 @@ func TestRhythmToPersonaMorph(t *testing.T) {
 	}
 	th := kvTheme(t, darkKV)
 	for _, peak := range []int{6, 12, 19, 22} {
-		r := withPersona(stats.PersonaNightOwl)
+		r := waveBWithPersona(stats.PersonaNightOwl)
 		r.Rhythm.PeakHour = peak
 		m := sceneModel(r, th, Options{}, 120, 40)
 		m.enter(storyIndex(t, m, "rhythm"))
@@ -342,7 +342,7 @@ func BenchmarkScenePersona(b *testing.B) {
 	for _, id := range []string{stats.PersonaWeekendWarrior, stats.PersonaEarlyBird} {
 		b.Run(id, func(b *testing.B) {
 			th := kvTheme(b, darkKV)
-			m := sceneModel(withPersona(id), th, Options{}, 200, 60)
+			m := sceneModel(waveBWithPersona(id), th, Options{}, 200, 60)
 			m.enter(storyIndex(b, m, "persona"))
 			m.pos, m.clock = 1, 5.5
 			b.ReportAllocs()
@@ -357,7 +357,7 @@ func BenchmarkScenePersona(b *testing.B) {
 // morph from the sky, mid-way, curtain still rising.
 func BenchmarkScenePersonaEntry(b *testing.B) {
 	th := kvTheme(b, darkKV)
-	m := sceneModel(withPersona(stats.PersonaNightOwl), th, Options{}, 200, 60)
+	m := sceneModel(waveBWithPersona(stats.PersonaNightOwl), th, Options{}, 200, 60)
 	m.enter(storyIndex(b, m, "rhythm"))
 	m.pos, m.clock = 1, 5.5
 	nm, _ := m.goTo(m.idx + 1)
