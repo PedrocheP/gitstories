@@ -65,7 +65,7 @@ func scanYear(c canvas, w, h int) (x, y, half float64) {
 	bodyH := h - 3
 	gap := max(bodyH-lipgloss.Height(body), 0)
 	top := 2 + gap - int(math.Round(float64(gap)/2)) // as lipgloss.Place centres it
-	yearW := lipgloss.Width(bigNumber(fmt.Sprintf(c.txt.Intro.Title, c.r.Year)))
+	yearW := fx.Width(bigNumber(fmt.Sprintf(c.txt.Intro.Title, c.r.Year)))
 	return float64(w) / 2, float64(2*top + 3), float64(yearW) / 2
 }
 

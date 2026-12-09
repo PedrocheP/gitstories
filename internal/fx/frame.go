@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -136,19 +137,77 @@ func narrow(r rune) bool {
 // parseFrame cuts s into exactly w×h cells: longer lines and extra lines are
 // cut, missing ones are blank.
 func parseFrame(s string, w, h int) frame {
-	f := frame{w: w, h: h, cells: make([]pcell, w*h), pens: []string{""}, srcs: []string{s}}
-	penIdx := map[string]uint16{"": 0}
+	return parseFrameInto(s, w, h, make([]pcell, w*h))
+}
+
+// parseFrameInto is parseFrame writing into cells (w*h of them, any content).
+func parseFrameInto(s string, w, h int, cells []pcell) frame {
+	f := frame{w: w, h: h, cells: cells, pens: []string{""}, srcs: []string{s}}
+	// Pens are interned. Most screens use a handful, and a scene's own cells
+	// each set a colour of their own, so a pen is looked up among the last
+	// few only; past compactAt pens, those so far are merged (in order of
+	// first use) and a map takes over, which gives every screen the same
+	// pens as a map from the start would.
+	const compactAt = 1 << 14
+	type recentPen struct {
+		s string
+		i uint16
+	}
+	var (
+		penIdx  map[string]uint16
+		recent  [4]recentPen
+		nrecent int
+	)
 	intern := func(s string) uint16 {
-		if i, ok := penIdx[s]; ok {
-			return i
+		if s == "" {
+			return 0
+		}
+		if penIdx != nil {
+			if i, ok := penIdx[s]; ok {
+				return i
+			}
+		} else {
+			for k := range recent {
+				if recent[k].i != 0 && recent[k].s == s {
+					return recent[k].i
+				}
+			}
 		}
 		if len(f.pens) == 1<<16-1 {
 			return 0 // absurdly many styles: degrade to plain
 		}
 		i := uint16(len(f.pens))
 		f.pens = append(f.pens, s)
-		penIdx[s] = i
+		if penIdx != nil {
+			penIdx[s] = i
+		} else {
+			recent[nrecent%len(recent)] = recentPen{s, i}
+			nrecent++
+		}
 		return i
+	}
+	// compact merges equal pens, remaps the cells parsed so far and starts
+	// the map; it returns the new index of the pen keep.
+	compact := func(keep uint16) uint16 {
+		penIdx = make(map[string]uint16, len(f.pens)*2)
+		penIdx[""] = 0
+		remap := make([]uint16, len(f.pens))
+		kept := f.pens[:1]
+		for old := 1; old < len(f.pens); old++ {
+			if i, ok := penIdx[f.pens[old]]; ok {
+				remap[old] = i
+				continue
+			}
+			remap[old] = uint16(len(kept))
+			penIdx[f.pens[old]] = remap[old]
+			kept = append(kept, f.pens[old])
+		}
+		f.pens = kept
+		for i := range f.cells {
+			c := &f.cells[i]
+			c.pen, c.pre = remap[c.pen], remap[c.pre]
+		}
+		return remap[keep]
 	}
 	for i := range f.cells {
 		f.cells[i] = blank
@@ -160,6 +219,9 @@ func parseFrame(s string, w, h int) frame {
 		penI    uint16
 	)
 	emit := func(x, width, off, n int, pen string, st sgrState, pre string) {
+		if penIdx == nil && len(f.pens) >= compactAt {
+			penI = compact(penI)
+		}
 		if pen != lastPen {
 			lastPen, penI = pen, intern(pen)
 		}
@@ -212,6 +274,14 @@ func (s *sgrState) apply(pen, seq string) string {
 	if params == "" {
 		*s = sgrState{}
 		return ""
+	}
+	if bg, ok := trueColors(params); ok {
+		// 24-bit colours only (what Stage writes in nearly every cell).
+		s.bg = s.bg || bg
+		return pen + seq
+	}
+	if strings.IndexByte(params, ':') < 0 {
+		return s.applyPlain(pen, seq, params)
 	}
 	var buf [24]string
 	toks := buf[:0]
@@ -274,6 +344,123 @@ func (s *sgrState) apply(pen, seq string) string {
 	return pen + seq
 }
 
+// trueColors reads parameters that are one or two 24-bit colour settings
+// (38;2;r;g;b or 48;2;r;g;b, plain numbers): ok is false for anything
+// else; bg says one of them sets a background.
+func trueColors(params string) (bg, ok bool) {
+	i := 0
+	for k := 0; k < 2; k++ {
+		if k == 1 {
+			if i == len(params) {
+				return bg, true
+			}
+			if params[i] != ';' {
+				return false, false
+			}
+			i++
+		}
+		if len(params)-i < 7 || params[i+1] != '8' || params[i+2] != ';' || params[i+3] != '2' || params[i+4] != ';' ||
+			(params[i] != '3' && params[i] != '4') {
+			return false, false
+		}
+		if params[i] == '4' {
+			bg = true
+		}
+		i += 5
+		for c := 0; c < 3; c++ {
+			if c > 0 {
+				if i >= len(params) || params[i] != ';' {
+					return false, false
+				}
+				i++
+			}
+			d := 0
+			for i < len(params) && params[i]-'0' <= 9 {
+				d++
+				i++
+			}
+			if d == 0 || d > 3 {
+				return false, false
+			}
+		}
+	}
+	return bg, i == len(params)
+}
+
+// cutTok is the parameter of an SGR sequence that starts at pos, and where
+// the next one starts (len(params)+1 after the last).
+func cutTok(params string, pos int) (tok string, next int) {
+	for j := pos; j < len(params); j++ {
+		if params[j] == ';' {
+			return params[pos:j], j + 1
+		}
+	}
+	return params[pos:], len(params) + 1
+}
+
+// applyPlain is apply for parameters without ':' sub-parameters (every
+// sequence scenes and lipgloss write), reading them in place: the same
+// result as the general path, without splitting them first.
+func (s *sgrState) applyPlain(pen, seq, params string) string {
+	reset := false
+	for pos := 0; pos <= len(params); {
+		var tok string
+		tok, pos = cutTok(params, pos)
+		switch tok {
+		case "", "0":
+			*s = sgrState{}
+			reset = true
+		case "4":
+			s.underline = true
+		case "24":
+			s.underline = false
+		case "7":
+			s.reverse = true
+		case "27":
+			s.reverse = false
+		case "9":
+			s.strike = true
+		case "29":
+			s.strike = false
+		case "53":
+			s.overline = true
+		case "55":
+			s.overline = false
+		case "49":
+			s.bg = false
+		case "38", "48", "58":
+			if tok == "48" {
+				s.bg = true
+			}
+			if pos <= len(params) { // 38;5;n or 38;2;r;g;b
+				mode, after := cutTok(params, pos)
+				skip := 0
+				switch mode {
+				case "5":
+					skip = 1
+				case "2":
+					skip = 3
+				default:
+					continue
+				}
+				pos = after
+				for ; skip > 0 && pos <= len(params); skip-- {
+					_, pos = cutTok(params, pos)
+				}
+			}
+		default:
+			if len(tok) == 2 && tok[0] == '4' && tok[1] >= '0' && tok[1] <= '7' ||
+				len(tok) == 3 && tok[:2] == "10" && tok[2] >= '0' && tok[2] <= '7' {
+				s.bg = true
+			}
+		}
+	}
+	if reset {
+		return seq
+	}
+	return pen + seq
+}
+
 // overlay is what Compose, Stage or a transition draws in one cell (r 0 =
 // nothing). Without force it shows only where the frame's cell is blank;
 // with force (transitions) it covers whatever is there.
@@ -285,66 +472,96 @@ type overlay struct {
 	force bool
 }
 
-// bgPen marks "an overlay's colours are set"; no real pen starts with NUL.
-const bgPen = "\x00bg"
+// dec is the decimal text of every byte value, so the colour sequences
+// (written for nearly every cell of a scene) never format numbers.
+var dec = func() (t [256]string) {
+	for i := range t {
+		t[i] = strconv.Itoa(i)
+	}
+	return
+}()
 
-// sgrColors writes the escape sequence that sets fg (and bg, when hasBg).
-func sgrColors(b *strings.Builder, fg, bg RGB, hasBg bool) {
-	var buf [48]byte
-	s := append(buf[:0], "\x1b[38;2;"...)
-	s = strconv.AppendUint(s, uint64(fg.R), 10)
+// appendRGB appends "r;g;b".
+func appendRGB(s []byte, c RGB) []byte {
+	s = append(s, dec[c.R]...)
 	s = append(s, ';')
-	s = strconv.AppendUint(s, uint64(fg.G), 10)
+	s = append(s, dec[c.G]...)
 	s = append(s, ';')
-	s = strconv.AppendUint(s, uint64(fg.B), 10)
+	return append(s, dec[c.B]...)
+}
+
+// appendSGRColors appends the escape sequence that sets fg (and bg, when
+// hasBg).
+func appendSGRColors(s []byte, fg, bg RGB, hasBg bool) []byte {
+	s = append(s, "\x1b[38;2;"...)
+	s = appendRGB(s, fg)
 	if hasBg {
 		s = append(s, ";48;2;"...)
-		s = strconv.AppendUint(s, uint64(bg.R), 10)
-		s = append(s, ';')
-		s = strconv.AppendUint(s, uint64(bg.G), 10)
-		s = append(s, ';')
-		s = strconv.AppendUint(s, uint64(bg.B), 10)
+		s = appendRGB(s, bg)
 	}
-	s = append(s, 'm')
-	b.Write(s)
+	return append(s, 'm')
+}
+
+// renderer is the state of render while it writes a line: the pen in
+// effect (cur, or the colours of an overlay when ovl is set) and whether
+// a blank cell would show it (opaque).
+type renderer struct {
+	buf    []byte
+	cur    string
+	ovl    bool
+	opaque bool
+	fg, bg RGB
+	hasBg  bool
+}
+
+// active says whether any style is in effect (one that needs a reset).
+func (r *renderer) active() bool { return r.ovl || r.cur != "" }
+
+func (r *renderer) set(pen string, opaque bool) {
+	if !r.ovl && pen == r.cur {
+		return
+	}
+	if r.active() {
+		r.buf = append(r.buf, "\x1b[m"...)
+	}
+	r.buf = append(r.buf, pen...)
+	r.cur, r.ovl, r.opaque = pen, false, opaque
+}
+
+func (r *renderer) draw(o *overlay) {
+	if !r.ovl || o.c != r.fg || o.hasBg != r.hasBg || (o.hasBg && o.bg != r.bg) {
+		if r.active() {
+			r.buf = append(r.buf, "\x1b[m"...)
+		}
+		r.buf = appendSGRColors(r.buf, o.c, o.bg, o.hasBg)
+		r.cur, r.ovl, r.opaque, r.fg, r.bg, r.hasBg = "", true, o.hasBg, o.c, o.bg, o.hasBg
+	}
+	switch o.r {
+	case '▀':
+		r.buf = append(r.buf, "▀"...)
+	case ' ':
+		r.buf = append(r.buf, ' ')
+	default:
+		r.buf = utf8.AppendRune(r.buf, o.r)
+	}
 }
 
 // render writes the frame back out: exactly h lines of exactly w cells. Where
 // over (nil, or w×h) has a rune and the frame's cell is not solid (or the
 // overlay is forced), that rune is drawn in the overlay's colours instead.
 func (f *frame) render(over []overlay) string {
-	var b strings.Builder
-	b.Grow(f.w*f.h*2 + 64)
-	if over != nil {
-		b.Grow(f.w * f.h * 8)
+	est := f.w*f.h*2 + 64
+	for i := range over {
+		if over[i].r != 0 {
+			est += 44 // reset, two colours, the glyph
+		}
 	}
+	r := renderer{buf: make([]byte, 0, est)}
 	for y := range f.h {
 		if y > 0 {
-			b.WriteByte('\n')
+			r.buf = append(r.buf, '\n')
 		}
-		cur, curOpaque := "", false
-		var curFg, curBg RGB
-		curHasBg := false
-		set := func(pen string, opaque bool) {
-			if pen == cur {
-				return
-			}
-			if cur != "" {
-				b.WriteString("\x1b[m")
-			}
-			b.WriteString(pen)
-			cur, curOpaque = pen, opaque
-		}
-		draw := func(o overlay) {
-			if cur != bgPen || o.c != curFg || o.hasBg != curHasBg || (o.hasBg && o.bg != curBg) {
-				if cur != "" {
-					b.WriteString("\x1b[m")
-				}
-				sgrColors(&b, o.c, o.bg, o.hasBg)
-				cur, curOpaque, curFg, curBg, curHasBg = bgPen, o.hasBg, o.c, o.bg, o.hasBg
-			}
-			b.WriteRune(o.r)
-		}
+		r.cur, r.ovl, r.opaque = "", false, false
 		row := f.cells[y*f.w : (y+1)*f.w]
 		var orow []overlay
 		if over != nil {
@@ -353,7 +570,7 @@ func (f *frame) render(over []overlay) string {
 		for x := 0; x < len(row); x++ {
 			c := &row[x]
 			if orow != nil && orow[x].r != 0 && orow[x].force {
-				draw(orow[x])
+				r.draw(&orow[x])
 				continue
 			}
 			ok := c.solid
@@ -364,10 +581,10 @@ func (f *frame) render(over []overlay) string {
 					(orow == nil || orow[x+1].r == 0 || !orow[x+1].force)
 				if ok {
 					if c.pre != 0 {
-						b.WriteString(f.pens[c.pre])
+						r.buf = append(r.buf, f.pens[c.pre]...)
 					}
-					set(f.pens[c.pen], c.opaque)
-					b.WriteString(f.text(c))
+					r.set(f.pens[c.pen], c.opaque)
+					r.buf = append(r.buf, f.text(c)...)
 					x++ // its second half is written with it
 					continue
 				}
@@ -376,26 +593,26 @@ func (f *frame) render(over []overlay) string {
 			}
 			if ok {
 				if c.pre != 0 {
-					b.WriteString(f.pens[c.pre])
+					r.buf = append(r.buf, f.pens[c.pre]...)
 				}
-				set(f.pens[c.pen], c.opaque)
-				b.WriteString(f.text(c))
+				r.set(f.pens[c.pen], c.opaque)
+				r.buf = append(r.buf, f.text(c)...)
 				continue
 			}
 			if orow != nil && orow[x].r != 0 {
-				draw(orow[x])
+				r.draw(&orow[x])
 				continue
 			}
-			if curOpaque {
-				set("", false)
+			if r.opaque {
+				r.set("", false)
 			}
-			b.WriteByte(' ')
+			r.buf = append(r.buf, ' ')
 		}
-		if cur != "" {
-			b.WriteString("\x1b[m")
+		if r.active() {
+			r.buf = append(r.buf, "\x1b[m"...)
 		}
 	}
-	return b.String()
+	return unsafe.String(unsafe.SliceData(r.buf), len(r.buf))
 }
 
 // Rect is an area of the screen in cells.

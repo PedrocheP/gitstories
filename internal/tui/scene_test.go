@@ -1,9 +1,17 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. checkContrast (every rule-meeting glyph
+// keeps 4.5:1, 3:1 for blocks, against its neighbours) reads each cell's
+// luminance once; flashSeries/textCells are shared by all flash tests (a plain
+// screen equal to the last is not inspected again).
+
 import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -91,6 +99,7 @@ func isBlock(s string) bool {
 // own background (a dim muted grey, calendar shades) is held to what the
 // theme gives, against its own cell and the 2 columns / 1 row around it.
 func TestScenesKeepTextReadable(t *testing.T) {
+	t.Parallel()
 	themes := map[string]map[string]string{"dark": darkKV, "light": lightKV, "dim": dimKV}
 	type variant struct {
 		id string
@@ -104,7 +113,7 @@ func TestScenesKeepTextReadable(t *testing.T) {
 	long.LongestStreak = stats.Streak{Days: 45, Start: "2026-03-01", End: "2026-04-14"}
 	variants = append(variants, variant{"streak", long})
 
-	minSeen := math.Inf(1)
+	low := newLowestSeen(t, "streak and rhythm")
 	for name, kv := range themes {
 		th := kvTheme(t, kv)
 		base := fx.ToRGB(th.Background)
@@ -117,36 +126,44 @@ func TestScenesKeepTextReadable(t *testing.T) {
 		}
 		for _, sz := range sceneSizes {
 			w, h := sz[0], sz[1]
-			for _, v := range variants {
-				m := sceneModel(v.r, th, Options{}, w, h)
-				i := storyIndex(t, m, v.id)
-				m.enter(i)
-				if m.sceneFor(i) == nil {
-					t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
-				}
-				for _, pos := range []float64{0.35, 1} {
-					for _, clock := range []float64{0, 1.7, 13.3} {
-						m.pos, m.clock = pos, clock
-						out := m.Render()
-						plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
-						where := fmt.Sprintf("%s %v %s peak %d t=%v clock %v", name, sz, v.id, v.r.Rhythm.PeakHour, pos, clock)
-						minSeen = min(minSeen, checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+			sub(t, fmt.Sprintf("%s/%dx%d", name, w, h), func(t *testing.T) {
+				for _, v := range variants {
+					m := sceneModel(v.r, th, Options{}, w, h)
+					i := storyIndex(t, m, v.id)
+					m.enter(i)
+					if m.sceneFor(i) == nil {
+						t.Fatalf("%s %v: no scene for %s", name, sz, v.id)
+					}
+					for _, pos := range []float64{0.35, 1} {
+						for _, clock := range []float64{0, 1.7, 13.3} {
+							m.pos, m.clock = pos, clock
+							out := m.Render()
+							plain, _ := m.layout(m.stories[i], m.canvasFor(i, pos))
+							where := fmt.Sprintf("%s %v %s peak %d t=%v clock %v", name, sz, v.id, v.r.Rhythm.PeakHour, pos, clock)
+							low.see(checkContrast(t, where, out, plain, w, h, fx.ToRGB(th.Text), base))
+						}
 					}
 				}
-			}
+			})
 		}
 	}
-	t.Logf("lowest contrast of rule-meeting text against any nearby cell: %.2f:1", minSeen)
 }
 
 // checkContrast measures one frame; it returns the lowest ratio seen for
-// text that meets the rule on the plain background.
+// text that meets the rule on the plain background. Luminances are worked
+// out once per cell (the same numbers fx.Contrast would give, without
+// boxing every colour in an interface for each of the 45 neighbours).
 func checkContrast(t *testing.T, where, out, plain string, w, h int, text, base fx.RGB) float64 {
 	t.Helper()
 	got := fx.Inspect(out, w, h, text, base)
 	want := fx.Inspect(plain, w, h, text, base)
 	if ansi.Strip(out) == ansi.Strip(plain) {
 		t.Fatalf("%s: no scene drawn", where)
+	}
+	lumBg := make([]float64, len(got))
+	lumFg := make([]float64, len(got))
+	for i, g := range got {
+		lumBg[i], lumFg[i] = fx.LuminanceRGB(g.Bg), fx.LuminanceRGB(g.Fg)
 	}
 	lowest := math.Inf(1)
 	painted := 0
@@ -168,8 +185,9 @@ func checkContrast(t *testing.T, where, out, plain string, w, h int, text, base 
 		if isBlock(l.Text) {
 			rule = fx.MinContrastLarge
 		}
+		lf := fx.LuminanceRGB(l.Fg)
 		need, rx, ry := rule, 4, 2
-		if own := fx.Contrast(l.Fg, l.Bg); own < rule {
+		if own := fx.ContrastLum(lf, fx.LuminanceRGB(l.Bg)); own < rule {
 			need, rx, ry = own, 2, 1 // the theme's own: never worse
 		}
 		x, y := i%w, i/w
@@ -181,15 +199,21 @@ func checkContrast(t *testing.T, where, out, plain string, w, h int, text, base 
 				}
 				j := yy*w + xx
 				n := got[j]
-				cols := []fx.RGB{n.Bg}
-				if !want[j].Solid && n.Text != " " && n.Text != "" {
-					cols = append(cols, n.Fg) // a half block or a mark: its glyph shows
-				}
-				if dx == 0 && dy == 0 {
-					cols = []fx.RGB{n.Bg}
-				}
-				for _, c := range cols {
-					r := fx.Contrast(l.Fg, c)
+				// Its background; and, for a half block or a mark, its
+				// glyph colour too (not for the cell itself).
+				two := !want[j].Solid && n.Text != " " && n.Text != "" && (dx != 0 || dy != 0)
+				for k := 0; k < 2; k++ {
+					var c fx.RGB
+					var lc float64
+					switch {
+					case k == 0:
+						c, lc = n.Bg, lumBg[j]
+					case two:
+						c, lc = n.Fg, lumFg[j]
+					default:
+						continue
+					}
+					r := fx.ContrastLum(lf, lc)
 					if r < need-0.01 {
 						t.Fatalf("%s: %q at %d,%d (%v) has %.2f:1 against %v at %d,%d, needs %.2f",
 							where, l.Text, x, y, l.Fg, r, c, xx, yy, need)
@@ -207,9 +231,111 @@ func checkContrast(t *testing.T, where, out, plain string, w, h int, text, base 
 	return lowest
 }
 
+// lowestSeen collects the lowest contrast the (parallel) subtests of a
+// contrast test saw, and logs it once they have all finished.
+type lowestSeen struct {
+	mu sync.Mutex
+	v  float64
+}
+
+func newLowestSeen(t *testing.T, label string) *lowestSeen {
+	l := &lowestSeen{v: math.Inf(1)}
+	t.Cleanup(func() {
+		t.Logf("%s: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", label, l.v)
+	})
+	return l
+}
+
+func (l *lowestSeen) see(x float64) {
+	l.mu.Lock()
+	l.v = min(l.v, x)
+	l.mu.Unlock()
+}
+
+// sub runs f as a parallel subtest: the heavy scene tests are split by
+// theme, size and variant so that every core has work and the slowest one
+// is a single small case, not the whole test.
+func sub(t *testing.T, name string, f func(t *testing.T)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		t.Parallel()
+		f(t)
+	})
+}
+
+// flashSeries collects, for every half cell of a screen, the luminance
+// the user sees of it over a run of frames (what the flash tests count
+// swings in). Series are allocated once for the whole run.
+type flashSeries struct{ s [][]float64 }
+
+func newFlashSeries(w, h, frames int) *flashSeries {
+	f := &flashSeries{s: make([][]float64, 2*w*h)}
+	buf := make([]float64, 2*w*h*frames)
+	for i := range f.s {
+		f.s[i] = buf[i*frames : i*frames : (i+1)*frames]
+	}
+	return f
+}
+
+// add appends one frame's looks: a half block shows its glyph on top and
+// its background below, text 20 % of its glyph colour over the background.
+func (f *flashSeries) add(looks []fx.Look) {
+	for i, l := range looks {
+		top := fx.LuminanceRGB(l.Bg)
+		bot := top
+		switch l.Text {
+		case "▀":
+			top = fx.LuminanceRGB(l.Fg)
+		case " ", "":
+		default:
+			top = 0.8*top + 0.2*fx.LuminanceRGB(l.Fg)
+			bot = top
+		}
+		f.s[2*i] = append(f.s[2*i], top)
+		f.s[2*i+1] = append(f.s[2*i+1], bot)
+	}
+}
+
+// textCells collects the cells a story's own text ever covers over a run
+// of frames (its counters roll up there, which is the story, not its
+// scene). A plain screen equal to the last one adds nothing new, so it is
+// not read again.
+type textCells struct {
+	w, h int
+	mask []bool
+	last string
+}
+
+func newTextCells(w, h int) *textCells { return &textCells{w: w, h: h, mask: make([]bool, w*h)} }
+
+func (c *textCells) add(plain string, th Theme) {
+	if plain == c.last && plain != "" {
+		return
+	}
+	c.last = plain
+	for i, l := range fx.Inspect(plain, c.w, c.h, fx.ToRGB(th.Text), fx.ToRGB(th.Background)) {
+		c.mask[i] = c.mask[i] || l.Solid
+	}
+}
+
+// worst is the most swings in a second any half cell makes (cells whose
+// index is true in skip, one per cell, are left out), and where.
+func (f *flashSeries) worst(fps float64, skip []bool) (worst, at int) {
+	for i, s := range f.s {
+		if skip != nil && skip[i/2] {
+			continue
+		}
+		if n := fx.Swings(s, fps); n > worst {
+			worst, at = n, i
+		}
+	}
+	return worst, at
+}
+
 // TestScenesOffAndReducedAreStatic: with a scene theme, Motion Off and a
 // settled Reduced story are the static look, byte for byte.
 func TestScenesOffAndReducedAreStatic(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, sz := range sceneSizes {
 		static := sceneModel(sampleReport(), th, Options{Static: true}, sz[0], sz[1])
@@ -269,6 +395,7 @@ func lipglossHex(s string) fx.RGB {
 }
 
 func TestScenesAreDeterministic(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, id := range []string{"streak", "rhythm"} {
 		a := sceneModel(sampleReport(), th, Options{}, 120, 40)
@@ -294,6 +421,7 @@ func TestScenesAreDeterministic(t *testing.T) {
 // every size (from too small to huge), several clocks, settling and in the
 // middle of their transitions: never a line too long, always h lines.
 func TestScenesFitEverySize(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{
 		"sample": sampleReport(), "one": oneCommit(), "wide": wideReport(), "weird": weirdReport(),
 		"night": withPeak(23), "dawn": withPeak(5),
@@ -335,6 +463,7 @@ func TestScenesFitEverySize(t *testing.T) {
 // 350–500 ms, can be cut short by any key and ends on exactly the rhythm
 // story's own screen. Going back plays it the other way round.
 func TestStreakToRhythmMorph(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, peak := range []int{6, 12, 19, 22} {
 		m := sceneModel(withPeak(peak), th, Options{}, 120, 40)
@@ -400,6 +529,7 @@ func TestStreakToRhythmMorph(t *testing.T) {
 // and counts, per half cell, luminance swings of 10 % or more: at most
 // 2·MaxHz in any second (no more than three flashes a second).
 func TestScenesDoNotFlash(t *testing.T) {
+	t.Parallel()
 	const fps = 60.0
 	secs := 2.0
 	if testing.Short() {
@@ -412,37 +542,24 @@ func TestScenesDoNotFlash(t *testing.T) {
 	}{{"streak", 22}, {"rhythm", 12}, {"rhythm", 23}, {"rhythm", 19}} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			w, h := sz[0], sz[1]
-			m := sceneModel(withPeak(v.peak), th, Options{}, w, h)
-			m.enter(storyIndex(t, m, v.id))
-			n := int(secs * fps)
-			series := make([][]float64, 2*w*h)
-			for f := range n {
-				// The story settles while we watch: its entry animation
-				// counts too.
-				m.pos, m.clock = math.Min(1, float64(f)/fps/0.8), 5+float64(f)/fps
-				looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
-				for i, l := range looks {
-					top, bot := fx.Luminance(l.Bg), fx.Luminance(l.Bg)
-					switch l.Text {
-					case "▀":
-						top = fx.Luminance(l.Fg)
-					case " ", "":
-					default:
-						top = 0.8*top + 0.2*fx.Luminance(l.Fg)
-						bot = top
-					}
-					series[2*i] = append(series[2*i], top)
-					series[2*i+1] = append(series[2*i+1], bot)
+			sub(t, fmt.Sprintf("%s/%d/%dx%d", v.id, v.peak, w, h), func(t *testing.T) {
+				m := sceneModel(withPeak(v.peak), th, Options{}, w, h)
+				m.enter(storyIndex(t, m, v.id))
+				n := int(secs * fps)
+				series := newFlashSeries(w, h, n)
+				for f := range n {
+					// The story settles while we watch: its entry animation
+					// counts too.
+					m.pos, m.clock = math.Min(1, float64(f)/fps/0.8), 5+float64(f)/fps
+					looks := fx.Inspect(m.Render(), w, h, fx.ToRGB(th.Text), fx.ToRGB(th.Background))
+					series.add(looks)
 				}
-			}
-			worst := 0
-			for _, s := range series {
-				worst = max(worst, fx.Swings(s, fps))
-			}
-			t.Logf("%s peak %d %v: worst %d swings/s", v.id, v.peak, sz, worst)
-			if worst > 2*fx.MaxHz {
-				t.Errorf("%s peak %d %v: %d swings in a second", v.id, v.peak, sz, worst)
-			}
+				worst, _ := series.worst(fps, nil)
+				t.Logf("%s peak %d %v: worst %d swings/s", v.id, v.peak, sz, worst)
+				if worst > 2*fx.MaxHz {
+					t.Errorf("%s peak %d %v: %d swings in a second", v.id, v.peak, sz, worst)
+				}
+			})
 		}
 	}
 }

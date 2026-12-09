@@ -1,5 +1,11 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Both built-in themes: contrast, flash
+// and fit, already one parallel subtest per theme and size; flash uses the
+// shared series helpers.
+
 import (
 	"fmt"
 	"math"
@@ -272,35 +278,16 @@ func TestPresetScenesDoNotFlash(t *testing.T) {
 				m := presetModel(sampleReport(), th, Options{}, w, h)
 				m.enter(storyIndex(t, m, st.id))
 				n := int(secs * fps)
-				series := make([][]float64, 2*w*h)
-				isText := make([]bool, w*h)
+				series := newFlashSeries(w, h, n)
+				isText := newTextCells(w, h)
 				for f := range n {
 					m.pos, m.clock = math.Min(1, float64(f)/fps/0.9), 3+float64(f)/fps
 					m = m.withHold()
 					plain, _ := m.layout(m.stories[m.idx], m.canvasFor(m.idx, m.pos))
-					for i, l := range fx.Inspect(plain, w, h, text, base) {
-						isText[i] = isText[i] || l.Solid
-					}
-					for i, l := range fx.Inspect(m.Render(), w, h, text, base) {
-						top, bot := fx.Luminance(l.Bg), fx.Luminance(l.Bg)
-						switch l.Text {
-						case "▀":
-							top = fx.Luminance(l.Fg)
-						case " ", "":
-						default:
-							top = 0.8*top + 0.2*fx.Luminance(l.Fg)
-							bot = top
-						}
-						series[2*i] = append(series[2*i], top)
-						series[2*i+1] = append(series[2*i+1], bot)
-					}
+					isText.add(plain, th)
+					series.add(fx.Inspect(m.Render(), w, h, text, base))
 				}
-				worst := 0
-				for i, s := range series {
-					if !isText[i/2] {
-						worst = max(worst, fx.Swings(s, fps))
-					}
-				}
+				worst, _ := series.worst(fps, isText.mask)
 				if worst > 2*fx.MaxHz {
 					t.Errorf("%s %s: %d swings in a second", name, st.id, worst)
 				}

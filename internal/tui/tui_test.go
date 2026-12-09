@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Screens and content; the all-sizes fit
+// test now runs in parallel.
+
 import (
 	"bytes"
 	"fmt"
@@ -136,6 +141,7 @@ func trimRight(s string) string {
 // TestFitsEverySize checks that no story, at any point of its animation,
 // draws outside the terminal, from the minimum size to a huge one.
 func TestFitsEverySize(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{
 		"sample": sampleReport(),
 		"one":    oneCommit(),

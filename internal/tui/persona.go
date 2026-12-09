@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/PedrocheP/gitstories/internal/fx"
@@ -392,7 +391,7 @@ func mapContent(k contentKey) contentMap {
 	if bodyH <= 0 {
 		return m
 	}
-	body := lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(k.body, k.cw, bodyH))
+	body := place(w, bodyH, clip(k.body, k.cw, bodyH))
 	for i, l := range strings.Split(body, "\n") {
 		if i >= bodyH {
 			break
@@ -402,8 +401,8 @@ func mapContent(k contentKey) contentMap {
 		if strings.Trim(r, " ") == "" {
 			continue
 		}
-		a := ansi.StringWidth(s) - ansi.StringWidth(strings.TrimLeft(s, " "))
-		b := min(ansi.StringWidth(r)-1, w-1)
+		a := fx.Width(s) - fx.Width(strings.TrimLeft(s, " "))
+		b := min(fx.Width(r)-1, w-1)
 		y := i + 2
 		m.spans[y] = [2]int{a, b}
 		m.top, m.bottom = min(m.top, y), max(m.bottom, y)

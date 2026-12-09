@@ -63,7 +63,8 @@ func (m Model) sceneFor(i int) *Scene {
 // screen while the story still animates ("" once settled), so the text's
 // card is in place before the text types in.
 func (m Model) stage(sc *Scene, c canvas, out, hold string) string {
-	cv := fx.NewCanvas(m.w, m.h, m.base())
+	cv := fx.AcquireCanvas(m.w, m.h, m.base())
+	defer cv.Release()
 	sc.Paint(c, cv, sc.Colors(c))
 	sp := fx.Spotlight{Base: m.base(), Text: m.th.Text}
 	if hold != "" && hold != out {

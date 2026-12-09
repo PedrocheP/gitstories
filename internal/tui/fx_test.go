@@ -1,5 +1,10 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Effects, transitions and fit with
+// motion; the fit and static tests now run in parallel.
+
 import (
 	"strings"
 	"testing"
@@ -95,6 +100,7 @@ func TestEffectsNeverHideContent(t *testing.T) {
 // byte, even on a terminal that could show every effect; Reduced is too,
 // once a story has settled.
 func TestMotionOffAndReducedAreStatic(t *testing.T) {
+	t.Parallel()
 	for _, sz := range [][2]int{{80, 24}, {120, 40}, {200, 60}} {
 		static := sized(newTest(sampleReport(), Options{Static: true}), sz[0], sz[1])
 		th := testTheme
@@ -187,6 +193,7 @@ func TestEffectsAreDeterministic(t *testing.T) {
 // TestFitsEverySizeWithMotion is TestFitsEverySize with every effect on,
 // at several clocks and in the middle of transitions.
 func TestFitsEverySizeWithMotion(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{
 		"sample": sampleReport(), "one": oneCommit(), "wide": wideReport(), "weird": weirdReport(), "empty": {Year: 2026},
 	}

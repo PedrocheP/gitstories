@@ -1,6 +1,12 @@
 package tui
 
+// Run time: the heavy checks here (contrast, flashing, fitting) are split into
+// parallel subtests per theme and size, so every core has work under -race;
+// the checks themselves are unchanged. Contrast, flash and fit checks of the
+// commits scene.
+
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -18,20 +24,21 @@ func onlyMonth(m, n int) stats.Report {
 
 func TestCommitsSceneKeepsTextReadable(t *testing.T) {
 	t.Parallel()
-	low := checkSceneContrast(t, []sceneVariant{
+	checkSceneContrast(t, "commits", []sceneVariant{
 		{"sample", "commits", sampleReport(), nil},
 		{"one", "commits", oneCommit(), nil},
 		{"wide", "commits", wideReport(), nil},
 	})
-	t.Logf("commits: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
 }
 
 func TestCommitsSceneDoesNotFlash(t *testing.T) {
 	t.Parallel()
-	for _, kv := range []map[string]string{darkKV, lightKV} {
+	for thName, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
-			worst := checkSceneFlash(t, sceneVariant{"sample", "commits", sampleReport(), nil}, kv, sz[0], sz[1], 3)
-			t.Logf("commits %v: worst %d swings/s", sz, worst)
+			sub(t, fmt.Sprintf("%s/%dx%d", thName, sz[0], sz[1]), func(t *testing.T) {
+				worst := checkSceneFlash(t, sceneVariant{"sample", "commits", sampleReport(), nil}, kv, sz[0], sz[1], 3)
+				t.Logf("commits %v: worst %d swings/s", sz, worst)
+			})
 		}
 	}
 }

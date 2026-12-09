@@ -74,8 +74,8 @@ func Stage(content string, cv *Canvas, s Spotlight) string {
 		return content
 	}
 	w, h := cv.W, cv.H
-	f := parseFrame(content, w, h)
 	if s.Base == nil {
+		f := parseFrame(content, w, h)
 		return f.render(nil)
 	}
 	peak := s.Peak
@@ -92,58 +92,63 @@ func Stage(content string, cv *Canvas, s Spotlight) string {
 		text = black
 	}
 
-	solid := make([]bool, w*h)
-	lo, hi := 0.0, 1.0 // the luminance band near text
-	collect := func(fr *frame) {
-		seen := make([]bool, len(fr.pens))
-		for i := range fr.cells {
-			c := &fr.cells[i]
-			if !c.solid {
-				continue
-			}
-			solid[i] = true
-			if seen[c.pen] {
-				continue
-			}
-			seen[c.pen] = true
-			pl := resolvePen(fr.pens[c.pen])
-			if pl.hasBg || pl.reverse {
-				continue // on a background of its own: not ours to protect
-			}
-			fg := text
-			if pl.hasFg {
-				fg = pl.fg
-			}
-			l := lum(fg)
-			if contrastL(l, lb) < MinContrast {
-				continue // the theme's own low-contrast colour: the margin guards it
-			}
-			const t = MinContrast + 0.15 // room for 8-bit rounding
-			if l > lb {
-				hi = min(hi, (l+0.05)/t-0.05)
-			} else {
-				lo = max(lo, t*(l+0.05)-0.05)
-			}
+	// What the content (and the held screens) say about the scrim and the
+	// luminance band near text: cached while the screens stay the same.
+	key := parsedKey{w: w, h: h, base: base, text: text}
+	pf := stageParsed.get(content, key)
+	f := &pf.f
+	hi, lo := pf.hi, pf.lo
+	var hold *parsed
+	for i, hs := range s.Hold {
+		hp := stageParsed.get(hs, key)
+		hi, lo = min(hi, hp.hi), max(lo, hp.lo)
+		if i == 0 {
+			hold = hp
+		} else {
+			hold = nil // more than one: no cache for the union
 		}
-	}
-	collect(&f)
-	for _, hs := range s.Hold {
-		hf := parseFrame(hs, w, h)
-		collect(&hf)
 	}
 	hi, lo = max(hi, lb), min(lo, lb) // Base itself always passes
 
 	reach := ScrimMargin + ScrimFeather + ContrastReach
-	dist := scrimDistance(solid, w, h, int(math.Ceil(reach)))
-	over := make([]overlay, w*h)
+	var dist []float32
+	switch len(s.Hold) {
+	case 0, 1:
+		dist = stageDist.get(pf, hold, reach)
+	default:
+		solid := make([]bool, w*h)
+		copy(solid, pf.solid)
+		for _, hs := range s.Hold {
+			for i, v := range stageParsed.get(hs, key).solid {
+				solid[i] = solid[i] || v
+			}
+		}
+		dist = scrimDistance(solid, w, h, int(math.Ceil(reach)))
+	}
+	over := getOverlays(w * h)
 	drawn := false
+
+	// blend(base, c, peak) for every value of every channel.
+	var peakTab [3][256]uint8
+	pt := Clamp01(peak)
+	for i, bc := range [3]uint8{base.R, base.G, base.B} {
+		for v := range peakTab[i] {
+			peakTab[i][v] = uint8(math.Round(float64(bc) + float64(float64(int(v)-int(bc))*pt)))
+		}
+	}
+	whiteL := lum(white)
 	shade := func(c RGB, sc, blo, bhi float64) RGB {
-		v := blend(base, c, peak)
+		v := RGB{peakTab[0][c.R], peakTab[1][c.G], peakTab[2][c.B]}
 		if sc > 0 {
 			v = blend(v, base, sc)
 		}
+		if blo <= 0 && bhi >= whiteL {
+			return v // the band holds every colour
+		}
 		return clampBand(v, base, blo, bhi)
 	}
+	// Far from any content nothing is scrimmed and the band is open.
+	farLo, farHi := lo*(1-1.0), hi+(1-hi)*1.0
 	for y := range h {
 		for x := range w {
 			i := y*w + x
@@ -154,12 +159,16 @@ func Stage(content string, cv *Canvas, s Spotlight) string {
 			if d <= ScrimMargin {
 				continue // the card: exactly Base, left blank
 			}
-			sc := 1 - Smoothstep((d-ScrimMargin)/ScrimFeather)
-			r := Smoothstep((d - ScrimMargin - ScrimFeather) / ContrastReach)
-			blo, bhi := lo*(1-r), hi+(1-hi)*r
-			tp, _ := cv.Pixel(x, 2*y)
-			bp, _ := cv.Pixel(x, 2*y+1)
-			top, bot := shade(tp, sc, blo, bhi), shade(bp, sc, blo, bhi)
+			var sc, blo, bhi float64
+			if math.IsInf(d, 1) {
+				sc, blo, bhi = 0, farLo, farHi
+			} else {
+				sc = 1 - Smoothstep((d-ScrimMargin)/ScrimFeather)
+				r := Smoothstep((d - ScrimMargin - ScrimFeather) / ContrastReach)
+				blo, bhi = lo*(1-r), hi+(1-hi)*r
+			}
+			tp, bp := cv.px[2*y*w+x], cv.px[(2*y+1)*w+x]
+			top, bot := shade(RGB{to8(tp.r), to8(tp.g), to8(tp.b)}, sc, blo, bhi), shade(RGB{to8(bp.r), to8(bp.g), to8(bp.b)}, sc, blo, bhi)
 			if m := cv.marks[i]; m.Rune != 0 && m.Alpha > 0 && sc < 0.25 {
 				bg := blend(top, bot, 0.5)
 				g := clampBand(blend(bg, blend(base, m.Color, peak), m.Alpha*(1-4*sc)), base, blo, bhi)
@@ -183,9 +192,12 @@ func Stage(content string, cv *Canvas, s Spotlight) string {
 		}
 	}
 	if !drawn {
+		putOverlays(over)
 		return f.render(nil)
 	}
-	return f.render(over)
+	out := f.render(over)
+	putOverlays(over)
+	return out
 }
 
 // near says whether two colours are too close for a half block to matter.
