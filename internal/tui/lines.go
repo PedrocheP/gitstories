@@ -7,12 +7,130 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/PedrocheP/gitstories/internal/fx"
 	"github.com/PedrocheP/gitstories/internal/stats"
 )
 
 // 8 · Busiest day, lines and biggest commit
 
-var linesPage = story{id: "lines", render: linesStory}
+var linesPage = story{id: "lines", render: linesStory, scene: &linesScene}
+
+// linesScene is "rain" (docs/ART-DIRECTION.md, 8): green "+" streaks rising
+// and red "−" streaks falling, in the real ratio of lines added to lines
+// deleted, in columns of different speeds, thicker towards the sides (away
+// from the centred text). Behind them the screen is two-tone: green rises
+// from the bottom to the share of the lines that were added, red hangs
+// from the top over the rest, with a slow wave where they meet.
+var linesScene = Scene{Name: "rain", Colors: linesColors, Paint: paintLinesRain, Motif: linesMotif}
+
+func init() {
+	// The rain dissolves into the word cloud (docs/ART-DIRECTION.md, 8 → 9);
+	// without words, blinds open from the top onto the mountains, their rim
+	// in the next scene's gold.
+	sceneLinks[[2]string{"lines", "words"}] = linkSpec{fx.KindDissolve, 0.45}
+	sceneLinks[[2]string{"lines", "vs-last-year"}] = linkSpec{fx.KindBlinds, 0.45}
+}
+
+// linesShare is the share of the rain that is "+" (lines added): the real
+// ratio, held between 8 % and 92 % so a tiny side still shows, except that
+// a side with no lines at all shows none. With no lines either way, half.
+func linesShare(r *stats.Report) float64 {
+	a, d := max(r.Totals.LinesAdded, 0), max(r.Totals.LinesDeleted, 0)
+	switch {
+	case a == 0 && d == 0:
+		return 0.5
+	case d == 0:
+		return 1
+	case a == 0:
+		return 0
+	}
+	return min(max(float64(a)/float64(a+d), 0.08), 0.92)
+}
+
+// linesColors: added, deleted, their bright heads, the added field (low)
+// and the deleted field (high). The fields are deep on a dark theme and
+// pale on a light one, so the streaks always stand out from them.
+func linesColors(c canvas) []fx.RGB {
+	p := c.pal
+	if p.Dark() {
+		return []fx.RGB{
+			p.Green, p.Red,
+			fx.Brighten(p.Green, 0.4), fx.Brighten(p.Red, 0.35),
+			fx.Tone(p.Green, -0.34, 0.9), fx.Tone(p.Red, -0.38, 0.9),
+		}
+	}
+	return []fx.RGB{
+		p.Green, p.Red,
+		fx.Tone(p.Green, -0.12, 1.1), fx.Tone(p.Red, -0.12, 1.1),
+		fx.Tone(p.Green, 0.36, 0.8), fx.Tone(p.Red, 0.36, 0.8),
+	}
+}
+
+// linesLevel is the pixel row where the added (green, below) and deleted
+// (red, above) fields meet, risen in while the bars grow.
+func linesLevel(c canvas, ph float64) float64 {
+	return ph * (1 - linesShare(c.r)*fx.OutCubic(phase(c.t, 0, 0.8)))
+}
+
+func paintLinesRain(c canvas, cv *fx.Canvas, col []fx.RGB) {
+	pw, ph := float64(cv.PW()), float64(cv.PH())
+	plus, minus, plusHead, minusHead, low, high := col[0], col[1], col[2], col[3], col[4], col[5]
+	share := linesShare(c.r)
+	level := linesLevel(c, ph)
+	fx.LinearGradient(cv, 0, level-ph*0.18, 0, level+ph*0.18, fx.Stops{high, fx.Blend(high, low, 0.5), low}, 1)
+	// The meniscus where they meet, drifting slowly.
+	fx.Waves(cv, level, ph*0.018, pw*0.5, c.clock*0.22, 2.5, fx.Blend(low, plus, 0.55), 0.55)
+
+	in := fx.OutCubic(phase(c.t, 0, 0.5))
+	none := c.r.Totals.LinesAdded <= 0 && c.r.Totals.LinesDeleted <= 0
+	if none {
+		in *= 0.5 // no lines either way: a quieter, even drizzle
+	}
+	lanes := 1 + cv.H/30 // drops per busy column
+	drops := make([]fx.XDDrop, 0, cv.W*lanes)
+	n := 0
+	for x := range cv.W {
+		// More drops towards the sides, where the text is not.
+		side := math.Abs(float64(x)+0.5-pw/2) / math.Max(pw/2, 1)
+		dense := 0.18 + 0.62*fx.Smoothstep(side)
+		for k := range lanes {
+			if fx.XDRand(c.seed, uint64(x), k) >= dense {
+				continue
+			}
+			// Low-discrepancy sign: across the drops, exactly the ratio.
+			n++
+			add := math.Mod(0.5+float64(n)*0.6180339887, 1) < share
+			r1, r2, r3 := fx.XDRand(c.seed, uint64(x), k+10), fx.XDRand(c.seed, uint64(x), k+20), fx.XDRand(c.seed, uint64(x), k+30)
+			length := 6 + 14*r2
+			// "+" rises gently (1–2.25 rows a second), "−" falls (1.5–3).
+			speed := 2 + 2.5*r1
+			if !add {
+				speed = 3 + 3*r1
+			}
+			loop := ph + length + 4
+			pos := math.Mod(r3*loop+speed*c.clock, loop) - 2
+			d := fx.XDDrop{X: float64(x), Len: length, Down: !add, A: 0.6 * in, GlyphA: 0.95 * in}
+			if add {
+				d.Head, d.Trail, d.Glyph, d.GlyphColor = ph-pos, plus, '+', plusHead
+			} else {
+				d.Head, d.Trail, d.Glyph, d.GlyphColor = pos, minus, '−', minusHead
+			}
+			drops = append(drops, d)
+		}
+	}
+	fx.XDTrails(cv, drops)
+}
+
+// linesMotif is where the two fields meet, in the colour of the larger side.
+func linesMotif(c canvas, w, h int, col []fx.RGB) fx.Motif {
+	c.t = 1
+	ph := float64(2 * h)
+	m := fx.Motif{X: float64(w) / 2, Y: linesLevel(c, ph), R: math.Max(ph*0.15, 4), Color: col[0]}
+	if linesShare(c.r) < 0.5 {
+		m.Color = col[1]
+	}
+	return m
+}
 
 func hasLines(r *stats.Report) bool {
 	return r.BusiestDay.Commits > 0 || r.Totals.LinesAdded+r.Totals.LinesDeleted > 0 || r.BiggestCommit != nil

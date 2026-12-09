@@ -220,3 +220,28 @@ scrim keeps its text readable.
   `scene_summary_test.go` (contrast at 3 sizes × dark/light/dim × 4 entry
   points × 5 clocks, flash rate, fit, determinism, Off/Reduced, links,
   data-driven shapes, benchmarks).
+
+## Wave 2D notes
+
+- **8 Lines "rain"** (built, `lines.go`). Two-tone field: green (Tone(Green))
+  rises from the bottom to the share of lines added, red (Tone(Red)) hangs
+  over the rest, a slow meniscus wave where they meet (deep tones on dark
+  themes, pale on light). One-pixel streaks with a soft head and fading
+  tail: green `+` rising 1–2.25 rows/s, red `−` falling 1.5–3 rows/s,
+  in the real ratio (held at 8–92 % so both show; a side with zero lines
+  shows none; no lines at all: an even, quieter drizzle). More streaks
+  towards the sides. Motif: where the fields meet, in the larger side's
+  colour. Links: → words dissolve, → vs-last-year blinds (both 450 ms,
+  registered from `lines.go`'s `init`).
+- **10 Vs last year "two mountains"** (built, `vslast.go`). Last year: a
+  ghost on the left (faint fill, dashed outline drawn over everything);
+  this year: teal on the right with a gold-lit summit and contour lines,
+  rising with the counter. Heights ∝ commits (winner 70 % of the screen,
+  the other held at ≥ 12 % of that); no commits last year: one mountain.
+  Gold sun high on the winner's side (out of the headline's card: the
+  counting headline moves the card's edge, a sun or dark sky there would
+  shimmer), slow glow, three drifting mist bands. On light themes the sky
+  is kept pale for the same reason. Motif: the winner's summit, gold.
+  Link → summary: morph, 450 ms.
+- New primitives in `internal/fx/x_d_scenes.go`: `XDTrails` (glyph rain
+  streaks), `XDRidge`, `XDContours`, `XDRidgeLine` (mountains), `XDRand`.
