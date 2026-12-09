@@ -163,3 +163,26 @@ scrim keeps its text readable.
     mesh (two RadialGradients + Stripes at low opacity, hue phase drifting 0.02
     turns/s), a rotating border (Ring/Stripes along the screen edge), confetti
     once. The summary table sits on its card; the hologram only around it.
+
+## Wave 2C notes
+
+- **6 Languages "liquid"** (built, `languages.go`). A lava lamp: deep plum
+  liquid (Magenta+Red, darkened; a pale tint on light themes) with a heat
+  glow from below, one wax blob per language (up to 8) whose area is that
+  language's share of the lines. Colours are not brand RGB: each language
+  maps to the theme palette slot nearest its brand colour (Go → Cyan, Rust →
+  Orange, Python → Blue…), turned or toned a little; two blobs that would look
+  alike are turned apart. Blobs bob in lanes in the side margins (across the
+  width when the margins are thin) at ≤ 2 px/s, each with a droplet that drips
+  off and rejoins. Drawn with `fx.XCLiquid` (metaballs with smooth colour
+  mixing, no dots, compact reach so it is cheap). Motif: the biggest blob.
+  Link → 7: **morph** (0.45 s) from the biggest blob into the sun.
+- **7 Projects "orbit"** (built, `projects.go`). Top project = gold sun
+  (halo, slowly breathing corona, white-hot core) in the left margin (top-left
+  on narrow screens); up to 7 more projects as planets on ellipses with the sun
+  at the left focus, further out the lower they rank, radius √(commits / top),
+  shaded on the side away from the sun (`fx.XCSphere`), the runner-up with a
+  ring; 0.01–0.03 turns/s. Deep blue/violet space, two drifting nebulae,
+  sparse stars. Rings drawn with `fx.XCOrbit` (same pixels as `fx.Orbit`,
+  visits only the ring). Motif: the sun. Link → 8: **stripes** (0.4 s), rim in
+  the lines scene's motif colour.
