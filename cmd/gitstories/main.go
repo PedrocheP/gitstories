@@ -14,9 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/PedrocheP/gitstories/internal/collect"
+	"github.com/PedrocheP/gitstories/internal/fx"
 	"github.com/PedrocheP/gitstories/internal/gitlog"
 	"github.com/PedrocheP/gitstories/internal/i18n"
 	"github.com/PedrocheP/gitstories/internal/stats"
@@ -51,6 +53,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	showVersion := fs.Bool("version", false, "")
 	autoplay := fs.Bool("autoplay", false, "")
 	noMotion := fs.Bool("no-motion", false, "")
+	themeFlag := fs.String("theme", "", "")
 	var emails emailList
 	fs.Var(&emails, "email", "")
 
@@ -72,6 +75,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	}
 	if *year < 1970 || *year > 9999 {
 		fmt.Fprintln(stderr, txt.ErrBadYear)
+		return 2
+	}
+	themeChoice, msg := chooseTheme(*themeFlag, os.Getenv)
+	if msg != "" {
+		fmt.Fprintln(stderr, msg)
 		return 2
 	}
 	root := "."
@@ -113,10 +121,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		printSummary(stdout, r, root)
 		return 0
 	}
-	theme := tui.LoadTheme(os.Getenv)
+	motion := motionFor(*noMotion, os.Getenv)
+	// The same detection Bubble Tea makes for the stories' output.
+	rich := fx.FromColorProfile(colorprofile.Detect(stdout, os.Environ())).Rich()
+	theme, light := tui.PickTheme(themeChoice, os.Getenv, motion, rich)
 	home, _ := userHomeDir() // USERPROFILE on Windows, where $HOME is usually unset
 	opt := tui.Options{Root: displayPath(root, home), Autoplay: *autoplay, Theme: &theme,
-		Motion: motionFor(*noMotion, os.Getenv)}
+		LightTheme: light, Motion: motion}
 	if err := tui.Run(ctx, r, opt); err != nil {
 		fmt.Fprintln(stderr, "gitstories:", safeErr(err))
 		return 1
@@ -131,6 +142,20 @@ func motionFor(noMotion bool, getenv func(string) string) tui.Motion {
 		return tui.MotionOff
 	}
 	return tui.MotionFull
+}
+
+// chooseTheme is the theme asked for: --theme when given, else
+// GITSTORIES_THEME, else auto. msg says what is wrong with a bad value.
+func chooseTheme(flagValue string, getenv func(string) string) (choice, msg string) {
+	name, value := "--theme", flagValue
+	if strings.TrimSpace(value) == "" {
+		name, value = "GITSTORIES_THEME", getenv("GITSTORIES_THEME")
+	}
+	choice, ok := tui.ParseThemeChoice(value)
+	if !ok {
+		return "", fmt.Sprintf(txt.ErrBadTheme, name, value)
+	}
+	return choice, ""
 }
 
 // isTerminal says whether the stories can be shown on w; piped output gets

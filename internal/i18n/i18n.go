@@ -8,6 +8,7 @@ type Text struct {
 	ErrNoGit     string
 	ErrNoIdent   string
 	ErrBadYear   string
+	ErrBadTheme  string // %s "--theme" or "GITSTORIES_THEME", %q the value given
 	Warning      string
 	ErrNoFolder  string // %s the path
 	ErrNotFolder string // %s the path
@@ -201,6 +202,12 @@ Flags:
   --no-motion     no animation, backgrounds or transitions: every story
                   shows its final frame (same as GITSTORIES_NO_MOTION=1 or
                   NO_MOTION=1; NO_COLOR also turns the effects off)
+  --theme NAME    colours: auto (default), ansi, dark or light (same as
+                  GITSTORIES_THEME=NAME). auto uses your Omarchy theme if
+                  you have one, else a built-in dark theme (light on a
+                  light terminal), else your terminal's 16 colours (fewer
+                  than 256 colours, NO_COLOR or --no-motion); ansi always
+                  uses your terminal's 16 colours
   --version       print the version
 
 Without a path, only the current folder is scanned.
@@ -217,6 +224,7 @@ Examples:
 	ErrNoGit:     "gitstories needs git: install it and make sure it is in your PATH.",
 	ErrNoIdent:   "I don't know which commits are yours: run `git config --global user.email you@example.com` or pass --email.",
 	ErrBadYear:   "--year must be a year like 2026.",
+	ErrBadTheme:  "%s must be auto, ansi, dark or light (got %q).",
 	Warning:      "warning: skipped %s",
 	ErrNoFolder:  "No such folder: %s",
 	ErrNotFolder: "%s is a file, not a folder",

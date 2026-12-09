@@ -134,9 +134,13 @@ The card is one self-contained SVG file, 840 px wide, with light and dark colour
 
 Pressing `s` on the last story saves the same card as `gitstories card` (without project names) in the current folder.
 
-## Omarchy theme
+## Themes
 
-On [Omarchy](https://omarchy.org) the stories use the colours of your current theme. They are read from `$XDG_STATE_HOME/omarchy/current/theme` (default `~/.local/state/…`) or `~/.config/omarchy/current/theme`, from `colors.toml` or `alacritty.toml`. Everywhere else the stories use your terminal's 16 ANSI colours. The card has its own fixed colours.
+On [Omarchy](https://omarchy.org) the stories use the colours of your current theme. They are read from `$XDG_STATE_HOME/omarchy/current/theme` (default `~/.local/state/…`) or `~/.config/omarchy/current/theme`, from `colors.toml` or `alacritty.toml`.
+
+Everywhere else (Windows, macOS, any Linux terminal) the stories use a built-in theme based on [Catppuccin](https://catppuccin.com): Mocha (dark) by default, or Latte (light) when your terminal reports a light background. The theme paints the whole screen, so it looks the same on a black or a white terminal, and every text colour has a contrast of at least 4.5:1 against the background. With fewer than 256 colours, `NO_COLOR` or `--no-motion`, the stories use your terminal's 16 ANSI colours instead.
+
+Choose with `--theme auto|ansi|dark|light` or `GITSTORIES_THEME` (the flag wins). The card has its own fixed colours.
 
 ## FAQ
 
@@ -203,6 +207,7 @@ Flags can come before or after the path. `gitstories --help` and `gitstories car
 | `--email ADDR` | both | Also count commits by `ADDR`; repeatable. Your `user.email` is always included | |
 | `--json` | stories | Print the raw stats as JSON instead of the stories | off |
 | `--autoplay` | stories | Advance every 5 s and quit after the last story; hides your emails (for recordings) | off |
+| `--theme NAME` | stories | Colours: `auto`, `ansi` (terminal colours), `dark` or `light` (built-in); also `GITSTORIES_THEME` | `auto` |
 | `--version` | stories | Print the version | |
 | `-o FILE` | card | Output file; `-` writes to stdout | `gitstories-<year>.svg` |
 | `--show-repos` | card | Show your top 3 project names on the card | off |

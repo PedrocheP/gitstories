@@ -69,7 +69,18 @@ type Options struct {
 	Static        bool          // same as Motion: MotionOff (kept for older callers)
 	Theme         *Theme        // nil = ANSI theme
 	SaveDir       string        // where "S" writes the SVG card; "" = the current folder
+
+	// LightTheme, if set, is used instead of Theme while the terminal's
+	// background is light (it is asked at start; see PickTheme). The first
+	// frame waits up to themeWait for the answer, so a light terminal
+	// never flashes the dark theme. nil = always Theme.
+	LightTheme *Theme
 }
+
+// themeWait is how long the first frame waits for the terminal to say its
+// background colour when the theme depends on it. Terminals answer in a
+// few milliseconds; one that never answers keeps the dark theme.
+const themeWait = 150 * time.Millisecond
 
 // Model is the Bubble Tea model of the stories.
 type Model struct {
@@ -103,6 +114,12 @@ type Model struct {
 	termBg color.Color // the terminal's background (tea.BackgroundColorMsg), nil until it says
 	trans  transition
 	hold   holdCache // the settled screen of an animating story with a scene
+
+	// themeSet says the theme is decided: there is no LightTheme, the
+	// terminal said its background, or themeWait ran out (counted from
+	// waitFrom, the first frame). Until then nothing is drawn or animated.
+	themeSet bool
+	waitFrom time.Time
 }
 
 // transition is the move from one story to the next, while it plays.
@@ -140,6 +157,8 @@ func New(r stats.Report, opt Options) Model {
 		txt:    i18n.EN.Stories,
 		th:     th,
 		spring: harmonica.NewSpring(harmonica.FPS(fps), 6.0, 1.0), // critically damped: counters never overshoot
+
+		themeSet: opt.LightTheme == nil,
 	}
 	m.stories = buildStories(&m.r)
 	m.enter(0)
@@ -213,7 +232,7 @@ func (m Model) base() color.Color {
 // autoplay bar fills), never when nothing moves.
 func (m Model) frameEvery() time.Duration {
 	switch {
-	case m.pos < 1 || m.trans.active:
+	case !m.themeSet || m.pos < 1 || m.trans.active:
 		return time.Second / fps
 	case m.opt.Autoplay || (m.fxOn() && m.stories[m.idx].live) || m.sceneFor(m.idx) != nil:
 		return time.Second / ambientFPS
@@ -234,14 +253,53 @@ func (m *Model) tick() tea.Cmd {
 }
 
 // Init asks the terminal for its background colour when the theme does not
-// say (backgrounds need it). Frames start with the first WindowSizeMsg,
-// which Bubble Tea always sends: Init cannot record that a frame is on its
-// way, and two frame loops would run the clock twice as fast.
+// say (backgrounds need it) or depends on it (LightTheme). Frames start
+// with the first WindowSizeMsg, which Bubble Tea always sends: Init cannot
+// record that a frame is on its way, and two frame loops would run the
+// clock twice as fast.
 func (m Model) Init() tea.Cmd {
-	if m.opt.Motion == MotionFull && m.th.Background == nil {
+	if m.opt.LightTheme != nil || (m.opt.Motion == MotionFull && m.th.Background == nil) {
 		return tea.RequestBackgroundColor
 	}
 	return nil
+}
+
+// followBackground picks Theme or LightTheme for the terminal's background
+// bg. A change of theme is seamless: the story, its progress and the clock
+// go on; only the settled screen kept for the scene's card is redrawn.
+func (m *Model) followBackground(bg color.Color) {
+	if m.opt.LightTheme == nil {
+		return
+	}
+	m.themeSet = true
+	th := ANSITheme()
+	if m.opt.Theme != nil {
+		th = *m.opt.Theme
+	}
+	if isLight(bg) {
+		th = *m.opt.LightTheme
+	}
+	if th.Name != m.th.Name {
+		m.th = th
+		m.hold = holdCache{}
+		m.trans = transition{} // its frozen screen has the old colours
+	}
+}
+
+// waiting says whether the first frame still waits for the terminal's
+// background colour (see Options.LightTheme); at says when it is now.
+func (m *Model) waiting(at time.Time) bool {
+	if m.themeSet {
+		return false
+	}
+	if m.waitFrom.IsZero() {
+		m.waitFrom = at
+	}
+	if at.Sub(m.waitFrom) >= themeWait {
+		m.themeSet = true // no answer: keep the theme we have
+		return false
+	}
+	return true
 }
 
 // Update handles keys, resizes and animation frames.
@@ -286,6 +344,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.BackgroundColorMsg:
 		m.termBg = msg.Color
+		m.followBackground(msg.Color)
 		return m, m.tick()
 
 	case tea.KeyPressMsg:
@@ -312,6 +371,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // a tick from a story we already left
 		}
 		m.ticking = false
+		if m.waiting(msg.at) {
+			return m, m.tick() // nothing moves until the theme is known
+		}
 		if !m.lastAt.IsZero() {
 			// A late or bunched frame never jumps the animation by much.
 			dt := min(max(msg.at.Sub(m.lastAt).Seconds(), 0), 0.1)
@@ -378,9 +440,23 @@ func (m Model) View() tea.View {
 	v.AltScreen = true
 	v.WindowTitle = "gitstories"
 	if !m.quitting {
-		v.SetContent(m.Render())
+		v.SetContent(m.shown())
 	}
 	return v
+}
+
+// shown is what View shows: the screen, with the theme's colours on every
+// cell when the theme owns the screen (Theme.Fill); nothing while the
+// theme waits for the terminal's background colour.
+func (m Model) shown() string {
+	if !m.themeSet {
+		return ""
+	}
+	s := m.Render()
+	if m.th.Fill && m.w > 0 && m.h > 0 {
+		s = fx.Fill(s, m.w, m.h, m.th.Text, m.th.Background)
+	}
+	return s
 }
 
 // Render is the current screen as text with ANSI styles, exactly w×h.

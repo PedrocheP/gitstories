@@ -273,3 +273,25 @@ scrim keeps its text readable.
   the card or its soft edge. Words come in as the story settles. Links
   (declared in `words.go`): lines → words dissolve, words → vs-last-year
   blinds.
+
+## Built-in presets
+
+Without an Omarchy theme, `--theme auto` (the default) uses a built-in theme
+when the terminal has 256+ colours, `NO_COLOR` is unset and motion is on, so
+the scenes run everywhere (`internal/tui/preset.go`). Two presets, both from
+Catppuccin (MIT): **dark** = Mocha, **light** = Latte with its mauve, pink and
+green deepened for text. Every text colour (muted included) reads at 4.5:1 or
+more on its background, also after 256-colour rounding; the calendar ramp
+goes from the background to green, its quietest shade at 3:1. Dark is the
+default; when the terminal answers the background query with a light colour
+(luminance > 0.5) the model switches to light on that message (the first
+frame waits up to 150 ms for it; the story and clock carry on through a
+switch, the scene's held card is redrawn). A preset owns the screen
+(`Theme.Fill`): View runs `fx.Fill` last, which gives every cell without a
+background the preset's background (and its text colour where none is set)
+and pads every line, keeping each cell's grapheme and colours byte for byte.
+Stage and Compose run before it and still see blank cells as blank, so the
+spotlight rule's "exactly the theme background" holds, now explicitly.
+`--theme ansi`, `NO_COLOR` and `--no-motion` keep the 16-colour look byte for
+byte. Tests: `theme_preset_test.go` (contrast, flash and fit of all 11
+scenes with both presets, the fill, the switch).

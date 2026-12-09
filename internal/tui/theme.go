@@ -14,7 +14,7 @@ import (
 
 // Theme is the handful of colours the stories use. Every field is set.
 type Theme struct {
-	Name    string // "omarchy" or "ansi", for tests and debugging
+	Name    string // "omarchy", "ansi", "dark" or "light", for tests and debugging
 	Text    color.Color
 	Muted   color.Color // hints, labels, empty calendar days
 	Accent  color.Color // progress bar, highlights
@@ -32,6 +32,12 @@ type Theme struct {
 	// raw material of the stories' bold scenes. nil = the theme has none
 	// (the ANSI theme): no scenes, only the subtle backgrounds.
 	Palette *fx.Palette
+
+	// Fill says the theme owns the whole screen: every cell gets
+	// Background (and Text where it sets no colour), so the stories look
+	// the same whatever the terminal's own colours are. The built-in
+	// themes (preset.go) do; Omarchy and ANSI follow the terminal.
+	Fill bool
 }
 
 // ansiHeat is the calendar ramp of the ANSI theme: no commits is the terminal's
@@ -67,14 +73,22 @@ func ANSITheme() Theme {
 // LoadTheme returns the current Omarchy theme when there is one, else the
 // ANSI theme. getenv is os.Getenv outside tests.
 func LoadTheme(getenv func(string) string) Theme {
+	if th, ok := OmarchyTheme(getenv); ok {
+		return th
+	}
+	return ANSITheme()
+}
+
+// OmarchyTheme is the current Omarchy theme, if there is one.
+func OmarchyTheme(getenv func(string) string) (Theme, bool) {
 	for _, path := range omarchyThemeFiles(getenv) {
 		if kv, err := readFlatTOML(path); err == nil {
 			if th, ok := themeFromOmarchy(kv); ok {
-				return th
+				return th, true
 			}
 		}
 	}
-	return ANSITheme()
+	return Theme{}, false
 }
 
 // omarchyThemeFiles lists where Omarchy keeps the active theme's colours:

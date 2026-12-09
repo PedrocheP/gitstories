@@ -18,8 +18,9 @@
 - Reads: git repositories on the local disk under the folder you pass (default: the current folder), through the system `git`. Needs `git` in PATH.
 - Counts: your non-merge commits, by author email, in the chosen year by each commit's own time zone, from every local branch, fetched remote branch and tag. Clones, forks and worktrees count once.
 - Never: connects to the network, needs a GitHub token or login, changes a repository, or puts emails or commit messages on the card. Project names appear on the card only with `--show-repos`.
-- Commands: `gitstories [path] [--year N] [--email ADDR]... [--json] [--autoplay] [--version]` and `gitstories card [path] [--year N] [--email ADDR]... [-o FILE] [--show-repos] [--input FILE]`.
+- Commands: `gitstories [path] [--year N] [--email ADDR]... [--json] [--autoplay] [--no-motion] [--theme auto|ansi|dark|light] [--version]` and `gitstories card [path] [--year N] [--email ADDR]... [-o FILE] [--show-repos] [--input FILE]`.
 - Outputs: animated terminal stories; a plain-text summary when output is not a terminal; JSON report (`schema_version` 1); a self-contained SVG card (default file `gitstories-<year>.svg`).
 - Install: `yay -S gitstories-bin` (AUR), `go install github.com/PedrocheP/gitstories/cmd/gitstories@latest`, or GitHub Releases. The AUR package and release downloads appear with v1.0.0.
+- Colours: the current Omarchy theme if there is one; else a built-in Catppuccin-based theme (dark, or light on a light terminal) that paints the whole screen, with 256+ colours and motion on; else the terminal's 16 ANSI colours (fewer colours, `NO_COLOR`, `--no-motion`). Force one with `--theme` or `GITSTORIES_THEME`.
 - Platforms: Linux, macOS and Windows (amd64, arm64). The test suite runs on all three in CI; the stories have been used by hand on Linux and Windows, not yet on macOS.
 - License: MIT.

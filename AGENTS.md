@@ -34,9 +34,12 @@ internal/stats/     Report struct + all calculations (pure, well tested)
 internal/testrepo/  helpers that build throw-away repos in tests
 internal/i18n/      all user-facing text
 internal/tui/       Bubble Tea stories (reads a Report), one file per story, each
-                    with its own Scene; scenes.go = shared scene-pair registry
+                    with its own Scene; scenes.go = shared scene-pair registry;
+                    theme.go = Omarchy and ANSI themes, preset.go = built-in
+                    dark/light themes and how --theme picks one
 internal/fx/        visual engine: easing, colour, shapes, scenes, backgrounds,
-                    transitions (pure; its package doc has the spotlight and
+                    transitions, the full-screen fill pass of the built-in
+                    themes (fill.go) (pure; its package doc has the spotlight and
                     attention rules and how to add a shape or an effect)
 docs/ART-DIRECTION.md  the 11 scenes, the Scene API and the contrast rule
 internal/card/      SVG card (reads a Report)

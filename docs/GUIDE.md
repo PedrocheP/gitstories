@@ -131,6 +131,7 @@ gitstories card [path] [flags]     save the SVG card
 | `--email ADDR` | none | Also count commits by `ADDR`. Repeatable. Your `user.email` is always included. |
 | `--json` | off | Print the full report as JSON instead of the stories. |
 | `--autoplay` | off | Move to the next story every 5 seconds and quit after the last one. Hides your emails on the intro story. Made for screen recordings. |
+| `--theme NAME` | `auto` | Colours of the stories: `auto`, `ansi`, `dark` or `light` (any case). Same as `GITSTORIES_THEME=NAME`; the flag wins over the variable. Any other value is an error (exit code `2`). See [Colours](#colours). |
 | `--version` | | Print `gitstories <version>`. Builds from source without release flags print `gitstories dev`. |
 
 What you get depends on where the output goes:
@@ -189,7 +190,15 @@ The first and last stories do not wrap around. A progress bar at the top has one
 
 ### Colours
 
-On [Omarchy](https://omarchy.org), the stories use the current theme's colours, read from `colors.toml` or `alacritty.toml` in `$XDG_STATE_HOME/omarchy/current/theme` (default `~/.local/state/omarchy/current/theme`) or `$XDG_CONFIG_HOME/omarchy/current/theme` (default `~/.config/omarchy/current/theme`). Everywhere else they use the terminal's 16 ANSI colours. The card does not use the theme.
+On [Omarchy](https://omarchy.org), the stories use the current theme's colours, read from `colors.toml` or `alacritty.toml` in `$XDG_STATE_HOME/omarchy/current/theme` (default `~/.local/state/omarchy/current/theme`) or `$XDG_CONFIG_HOME/omarchy/current/theme` (default `~/.config/omarchy/current/theme`). The card does not use the theme.
+
+How the theme is chosen with `--theme auto` (the default):
+
+1. An Omarchy theme, when one is found.
+2. Otherwise a built-in theme, when the terminal shows 256 colours or more, `NO_COLOR` is not set and motion is on (no `--no-motion`, `GITSTORIES_NO_MOTION` or `NO_MOTION`). It is based on [Catppuccin](https://catppuccin.com): **dark** (Mocha) by default; at start gitstories asks the terminal for its background colour, and if it is light (relative luminance above 0.5) it uses **light** (Latte, with its text colours deepened) instead. The first frame waits up to 150 ms for that answer, so a light terminal never flashes the dark theme; a terminal that does not answer gets dark. A built-in theme paints every cell of the screen with its own background and text colour, so it looks the same whatever the terminal's own colours are, and every text colour, muted grey included, has a contrast of at least 4.5:1 against its background. It has a full palette, so every story shows its animated scene.
+3. Otherwise the terminal's 16 ANSI colours (no scenes), exactly as before.
+
+`--theme ansi` always uses the 16 ANSI colours; `--theme dark` and `--theme light` always use that built-in theme (even with `--no-motion`, without the scenes). `GITSTORIES_THEME` takes the same values; `--theme` wins over it.
 
 ## The 11 stories
 
