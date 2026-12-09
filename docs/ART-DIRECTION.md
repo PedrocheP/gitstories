@@ -186,3 +186,37 @@ scrim keeps its text readable.
   sparse stars. Rings drawn with `fx.XCOrbit` (same pixels as `fx.Orbit`,
   visits only the ring). Motif: the sun. Link → 8: **stripes** (0.4 s), rim in
   the lines scene's motif colour.
+
+## Wave 2A notes
+
+- **1 Intro "scan"** (built, `intro.go`). Accent family on a deep (pale on
+  light themes) diagonal backdrop with a halo behind the year. Hex rain
+  (`fx.AHexRain`: pixel streaks plus digit marks) pours during the entry and
+  thins to a drizzle while a halftone dot grid condenses around the year
+  (dot size by distance to the year); a soft scanner beam (`fx.ABand`) sweeps
+  down at 3 rows/s and swells the dots it passes. The year's own shimmer
+  glint is off while the scene is on (it made `fx.Stage`'s contrast bound
+  jitter on light themes); its slow gradient stays. Motif: a disc behind the
+  year, in the accent. Link 1 → 2: **morph** (0.45 s), from the year to the
+  busiest month's bar, accent turning green.
+- **2 Commits "growth"** (built, `commits.go`). Greens and teal. Twelve
+  bars, one per month, height = that month's commits (busiest = tallest,
+  crowned with a slow glow; lit tops), rising staggered with the counter;
+  behind them a fainter skyline of every week's commits (from the calendar);
+  graph paper whose columns are the months; two wave bands drifting both
+  ways at the base. Motif: the busiest month's bar, in Green. Link 2 → 3:
+  **blinds** (0.45 s), rim in the fire's orange.
+- **11 Summary "collector card"** (built, `summary.go`). Holographic foil
+  (`fx.AHolo`) in the persona's four hues (night owl blue/magenta/cyan,
+  early bird orange/yellow, weekend warrior magenta/cyan, streak machine
+  red/orange, code surgeon cyan/white, steady shipper green), sliding 0.02
+  sweeps/s with fine diagonal lines, two drifting sheens, a rounded border
+  (`fx.ABorder`) whose colours turn around it with a glint every 15 s, and
+  confetti (`fx.AConfetti`) that bursts once on entry and then rests at the
+  edges, swaying. Motif: the card's centre in the persona's hue. Link
+  10 → 11: **morph** (0.45 s), registered only if `vslast.go` has not
+  declared the pair.
+- Tests: `scene_intro_test.go`, `scene_commits_test.go`,
+  `scene_summary_test.go` (contrast at 3 sizes × dark/light/dim × 4 entry
+  points × 5 clocks, flash rate, fit, determinism, Off/Reduced, links,
+  data-driven shapes, benchmarks).
