@@ -23,6 +23,9 @@ Type 'export PATH="$PWD:$PATH"'
 Enter
 Type 'export GIT_CONFIG_GLOBAL=/dev/null'
 Enter
+# Same look on every machine: the built-in dark theme, truecolour (never the recorder's own Omarchy theme).
+Type 'export GITSTORIES_THEME=dark COLORTERM=truecolor'
+Enter
 Type "./scripts/demo-repos.sh /tmp/gitstories-demo >/dev/null"
 Enter
 Sleep 3s

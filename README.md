@@ -236,7 +236,7 @@ go build ./cmd/gitstories      # needs Go 1.27.4 or newer
 go test ./...
 ```
 
-The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) on fake repos from `scripts/demo-repos.sh`: `go build ./cmd/gitstories && vhs demo.tape`.
+The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) on fake repos from `scripts/demo-repos.sh`: `go build ./cmd/gitstories && vhs demo.tape` (then shrink it: the raw recording is ~27 MB, so it is re-encoded with ffmpeg to 12 fps, 800 px wide, 96 colours).
 
 ## Contributing
 
