@@ -162,7 +162,7 @@ func Compose(content string, bg *Layer, a Attention) string {
 			if lv < minVisible {
 				continue
 			}
-			over[i] = overlay{c.Rune, blend(base, c.Color, lv)}
+			over[i] = overlay{r: c.Rune, c: blend(base, c.Color, lv)}
 			drawn = true
 		}
 	}

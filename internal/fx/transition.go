@@ -24,8 +24,12 @@ const TransitionTime = 0.35 // seconds
 
 // Slide pushes from out and to in, sideways (InOutCubic).
 func Slide(from, to string, w, h int, p float64, dir Direction) string {
+	return mix(from, to, w, h, slidePick(w, p, dir))
+}
+
+func slidePick(w int, p float64, dir Direction) func(x, y int) (int, int) {
 	off := int(math.Round(InOutCubic(p) * float64(w)))
-	return mix(from, to, w, h, func(x, _ int) (int, int) {
+	return func(x, _ int) (int, int) {
 		if dir == Back {
 			if x-off >= 0 {
 				return 0, x - off
@@ -36,14 +40,18 @@ func Slide(from, to string, w, h int, p float64, dir Direction) string {
 			return 0, x + off
 		}
 		return 1, x + off - w
-	})
+	}
 }
 
 // Wipe uncovers to behind a slanted edge that sweeps across (InOutSine).
 func Wipe(from, to string, w, h int, p float64, dir Direction) string {
+	return mix(from, to, w, h, wipePick(w, h, p, dir))
+}
+
+func wipePick(w, h int, p float64, dir Direction) func(x, y int) (int, int) {
 	const slant = 1.0 // columns per row: the edge leans, which reads as motion
 	e := InOutSine(p) * (float64(w) + slant*float64(h))
-	return mix(from, to, w, h, func(x, y int) (int, int) {
+	return func(x, y int) (int, int) {
 		col := x
 		if dir == Back {
 			col = w - 1 - x
@@ -52,15 +60,19 @@ func Wipe(from, to string, w, h int, p float64, dir Direction) string {
 			return 1, x
 		}
 		return 0, x
-	})
+	}
 }
 
 // Dissolve swaps cells from `from` to `to` in a fixed random order (seeded),
 // linearly.
 func Dissolve(from, to string, w, h int, p float64, seed uint64) string {
+	return mix(from, to, w, h, dissolvePick(w, p, seed))
+}
+
+func dissolvePick(w int, p float64, seed uint64) func(x, y int) (int, int) {
 	p = Clamp01(p)
 	var r rand.PCG
-	return mix(from, to, w, h, func(x, y int) (int, int) {
+	return func(x, y int) (int, int) {
 		if p >= 1 {
 			return 1, x
 		}
@@ -69,7 +81,7 @@ func Dissolve(from, to string, w, h int, p float64, seed uint64) string {
 			return 1, x
 		}
 		return 0, x
-	})
+	}
 }
 
 // mix builds a w×h screen whose cell x, y is cell (sx, y) of from (src 0)
@@ -79,7 +91,15 @@ func mix(from, to string, w, h int, pick func(x, y int) (src, sx int)) string {
 		return ""
 	}
 	a, b := parseFrame(from, w, h), parseFrame(to, w, h)
-	out := frame{w: w, h: h, cells: make([]pcell, w*h), pens: append(a.pens, b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
+	return mixFrames(&a, &b, pick)
+}
+
+// mixFrames is mix on frames already cut to the same size. It does not
+// change a or b (a frozen frame is reused on every step).
+func mixFrames(a, b *frame, pick func(x, y int) (src, sx int)) string {
+	w, h := a.w, a.h
+	pens := make([]string, 0, len(a.pens)+len(b.pens))
+	out := frame{w: w, h: h, cells: make([]pcell, w*h), pens: append(append(pens, a.pens...), b.pens...), srcs: []string{a.srcs[0], b.srcs[0]}}
 	shift := uint16(len(a.pens))
 	for y := range h {
 		for x := range w {

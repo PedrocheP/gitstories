@@ -2,7 +2,9 @@ package fx
 
 import (
 	"math"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -66,6 +68,37 @@ func scanLine(line string, w int, emit func(x, width, off, n int, pen string, st
 			i++
 			continue
 		}
+		// Second fast path: a CSI sequence (ESC [ params final), which is
+		// what styles are made of; scenes write one every few cells.
+		if b == 0x1b && i+1 < len(line) && line[i+1] == '[' {
+			j := i + 2
+			for j < len(line) && line[j] >= 0x20 && line[j] <= 0x3f {
+				j++
+			}
+			if j < len(line) && line[j] >= 0x40 && line[j] <= 0x7e {
+				seq := line[i : j+1]
+				if line[j] == 'm' {
+					pen = st.apply(pen, seq)
+				} else {
+					pre += seq
+				}
+				i = j + 1
+				continue
+			}
+		}
+		// Third fast path: a one-column character that never combines or
+		// goes wide (Latin, punctuation, arrows, box drawing and blocks:
+		// what scenes, bars and the footer are made of) followed by ASCII.
+		if b >= 0xc2 && b < 0xf0 {
+			r, size := utf8.DecodeRuneInString(line[i:])
+			if narrow(r) && (i+size == len(line) || line[i+size] < 0x80) {
+				emit(x, 1, i, size, pen, st, pre)
+				pre = ""
+				x++
+				i += size
+				continue
+			}
+		}
 		seq, width, n, ns := ansi.DecodeSequence(line[i:], state, nil)
 		state = ns
 		if n <= 0 {
@@ -89,6 +122,15 @@ func scanLine(line string, w int, emit func(x, width, off, n int, pen string, st
 		x += width
 		i += n
 	}
+}
+
+// narrow says whether r is one column wide on its own in every terminal
+// font the stories target (as ansi.StringWidth counts it).
+func narrow(r rune) bool {
+	return r >= 0xa1 && r < 0x300 && r != 0xad || // Latin-1 and Latin Extended (no soft hyphen)
+		r >= 0x2010 && r <= 0x2027 || // dashes, quotes, bullet, ellipsis
+		r >= 0x2190 && r <= 0x21ff || // arrows
+		r >= 0x2500 && r <= 0x259f // box drawing, block elements
 }
 
 // parseFrame cuts s into exactly w×h cells: longer lines and extra lines are
@@ -171,7 +213,16 @@ func (s *sgrState) apply(pen, seq string) string {
 		*s = sgrState{}
 		return ""
 	}
-	toks := strings.Split(params, ";")
+	var buf [24]string
+	toks := buf[:0]
+	for {
+		tok, rest, more := strings.Cut(params, ";")
+		toks = append(toks, tok)
+		if !more {
+			break
+		}
+		params = rest
+	}
 	reset := false
 	for i := 0; i < len(toks); i++ {
 		tok := toks[i]
@@ -223,26 +274,57 @@ func (s *sgrState) apply(pen, seq string) string {
 	return pen + seq
 }
 
-// overlay is what Compose draws in one transparent cell (Rune 0 = nothing).
+// overlay is what Compose, Stage or a transition draws in one cell (r 0 =
+// nothing). Without force it shows only where the frame's cell is blank;
+// with force (transitions) it covers whatever is there.
 type overlay struct {
-	r rune
-	c RGB
+	r     rune
+	c     RGB // foreground
+	bg    RGB
+	hasBg bool
+	force bool
 }
 
-// bgPen marks "a background colour is set"; no real pen starts with NUL.
+// bgPen marks "an overlay's colours are set"; no real pen starts with NUL.
 const bgPen = "\x00bg"
 
+// sgrColors writes the escape sequence that sets fg (and bg, when hasBg).
+func sgrColors(b *strings.Builder, fg, bg RGB, hasBg bool) {
+	var buf [48]byte
+	s := append(buf[:0], "\x1b[38;2;"...)
+	s = strconv.AppendUint(s, uint64(fg.R), 10)
+	s = append(s, ';')
+	s = strconv.AppendUint(s, uint64(fg.G), 10)
+	s = append(s, ';')
+	s = strconv.AppendUint(s, uint64(fg.B), 10)
+	if hasBg {
+		s = append(s, ";48;2;"...)
+		s = strconv.AppendUint(s, uint64(bg.R), 10)
+		s = append(s, ';')
+		s = strconv.AppendUint(s, uint64(bg.G), 10)
+		s = append(s, ';')
+		s = strconv.AppendUint(s, uint64(bg.B), 10)
+	}
+	s = append(s, 'm')
+	b.Write(s)
+}
+
 // render writes the frame back out: exactly h lines of exactly w cells. Where
-// over (nil, or w×h) has a rune and the frame's cell is not solid, that rune
-// is drawn instead of the blank.
+// over (nil, or w×h) has a rune and the frame's cell is not solid (or the
+// overlay is forced), that rune is drawn in the overlay's colours instead.
 func (f *frame) render(over []overlay) string {
 	var b strings.Builder
 	b.Grow(f.w*f.h*2 + 64)
+	if over != nil {
+		b.Grow(f.w * f.h * 8)
+	}
 	for y := range f.h {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
-		cur, curOpaque, curBg := "", false, RGB{}
+		cur, curOpaque := "", false
+		var curFg, curBg RGB
+		curHasBg := false
 		set := func(pen string, opaque bool) {
 			if pen == cur {
 				return
@@ -253,14 +335,33 @@ func (f *frame) render(over []overlay) string {
 			b.WriteString(pen)
 			cur, curOpaque = pen, opaque
 		}
+		draw := func(o overlay) {
+			if cur != bgPen || o.c != curFg || o.hasBg != curHasBg || (o.hasBg && o.bg != curBg) {
+				if cur != "" {
+					b.WriteString("\x1b[m")
+				}
+				sgrColors(&b, o.c, o.bg, o.hasBg)
+				cur, curOpaque, curFg, curBg, curHasBg = bgPen, o.hasBg, o.c, o.bg, o.hasBg
+			}
+			b.WriteRune(o.r)
+		}
 		row := f.cells[y*f.w : (y+1)*f.w]
+		var orow []overlay
+		if over != nil {
+			orow = over[y*f.w : (y+1)*f.w]
+		}
 		for x := 0; x < len(row); x++ {
 			c := &row[x]
+			if orow != nil && orow[x].r != 0 && orow[x].force {
+				draw(orow[x])
+				continue
+			}
 			ok := c.solid
 			switch {
 			case c.wide == 2:
 				// Keep a wide grapheme only when both of its halves are here.
-				ok = ok && x+1 < len(row) && row[x+1].wide == -1 && row[x+1].src == c.src && row[x+1].sx == c.sx+1
+				ok = ok && x+1 < len(row) && row[x+1].wide == -1 && row[x+1].src == c.src && row[x+1].sx == c.sx+1 &&
+					(orow == nil || orow[x+1].r == 0 || !orow[x+1].force)
 				if ok {
 					if c.pre != 0 {
 						b.WriteString(f.pens[c.pre])
@@ -281,18 +382,9 @@ func (f *frame) render(over []overlay) string {
 				b.WriteString(f.text(c))
 				continue
 			}
-			if over != nil {
-				if o := over[y*f.w+x]; o.r != 0 {
-					if cur != bgPen || o.c != curBg {
-						if cur != "" {
-							b.WriteString("\x1b[m")
-						}
-						b.WriteString(fgSGR(o.c))
-						cur, curOpaque, curBg = bgPen, false, o.c
-					}
-					b.WriteRune(o.r)
-					continue
-				}
+			if orow != nil && orow[x].r != 0 {
+				draw(orow[x])
+				continue
 			}
 			if curOpaque {
 				set("", false)

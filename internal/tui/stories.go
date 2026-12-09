@@ -37,6 +37,8 @@ type canvas struct {
 	prof    fx.Profile // the terminal's colours (for prof.Gradient, prof.Shimmer)
 	clock   float64    // ambient seconds; keeps running after t reaches 1
 	seed    uint64     // fixed per story: the same pattern every time
+	// pal is the theme's palette while scenes are on (see Scene), else nil.
+	pal *fx.Palette
 }
 
 // hl highlights a number inside a sentence.
@@ -57,6 +59,9 @@ type story struct {
 	// live says the story keeps moving with c.clock after it settles (a
 	// background, a shimmer), so frames keep coming at ambientFPS.
 	live bool
+	// scene, if set, is the story's bold background (see Scene). With a
+	// theme palette it replaces background; it always counts as live.
+	scene *Scene
 }
 
 // buildStories returns the stories for a report, in docs/SCOPE.md order.

@@ -1,0 +1,165 @@
+# Art direction: one scene per story
+
+Every story has its own bold background, a **scene**, like a Spotify Wrapped
+slide: its own colours, shapes and motion. Neighbouring scenes are linked by a
+shared shape in the transition between them. The scenes are loud; the text
+stays the loudest thing on screen, by rule and by test.
+
+Status: **3 Streak** and **4 Rhythm** are built (the showcase, with the linked
+transition between them). The other nine are planned below, ready to be built
+in parallel.
+
+## When scenes show
+
+Full motion, a terminal of 80×24 or more, 256+ colours, a theme with a palette
+(Omarchy: `red`, `green`, `yellow`, `blue`, `magenta`, `cyan` in colors.toml or
+alacritty.toml; `orange` is optional) and a known background. Otherwise the
+story keeps its plain look (or the subtle ambient layer of wave 0, e.g. the
+intro's hex rain on the ANSI theme). `--no-motion` and reduced motion show the
+exact static screens.
+
+## The spotlight rule (what keeps it readable)
+
+`fx.Stage` puts a scene under a story; whatever the scene paints:
+
+1. **Content wins.** Text cells are written back byte for byte.
+2. **Scrim.** Within 1.5 rows (two columns = one row) of any text, the screen
+   is exactly the theme's background: text sits on a card cut out of the scene
+   with a soft edge that fades over 2 rows. While a story animates, the card is
+   cut from its settled frame, so it is there before the text types in.
+3. **Contrast.** Near text, a scene colour that would come within 4.5:1 (WCAG
+   AA) of any text colour on screen is pulled towards the background; the bound
+   relaxes over 2.5 more rows. Theme colours that already fail 4.5:1 on the
+   theme's own background (a dim muted grey, calendar shades) cannot be fixed by
+   a background, so rule 2 keeps them on exactly that background: never worse.
+4. **Bold elsewhere.** Up to 90 % of the way from the background to the
+   scene's colour, with large flat fields, gradients and shapes.
+5. **No flashing.** No point may swing in luminance by 10 % or more more than 6
+   times a second (3 flashes); big areas move slowly (a few cells a second at
+   most, rotations of a few hundredths of a turn a second).
+
+**The test.** `TestScenesKeepTextReadable` renders every scene at several
+clocks and animation points, at 80×24, 120×40 and 200×60, with a dark and a
+light Omarchy-like theme (and one with a dim muted grey), and measures, for
+every text cell, the contrast of its glyph colour against the composed colours
+of its own cell and every cell within 4 columns and 2 rows (both halves of a
+half block, a decoration glyph's colour too). It fails under 4.5:1 (3:1 for
+block glyphs: headline digits, bars, calendar squares). `TestScenesDoNotFlash`
+counts luminance swings per half cell at 60 fps. Add your scene to both.
+
+## The Scene API
+
+```go
+// internal/tui/scene.go
+type Scene struct {
+	Name   string                                       // "fire"
+	Colors func(c canvas) []fx.RGB                       // 4–6 colours from c.pal
+	Paint  func(c canvas, cv *fx.Canvas, col []fx.RGB)   // the whole screen
+	Motif  func(c canvas, w, h int, col []fx.RGB) fx.Motif // dominant shape (pixels)
+}
+```
+
+- `c.pal` is the theme's `fx.Palette` (Base, Fg, Red, Orange, Yellow, Green,
+  Cyan, Blue, Magenta, Accent). Pick a hue family from it and derive the rest
+  with `fx.Blend`, `fx.Shift` (hue), `fx.Tone` (lightness, saturation),
+  `fx.Brighten`, `fx.Dim`. Never hard-code RGB: the scene must look native to
+  any theme, dark or light.
+- `Paint` draws in pixels: `cv.PW()` × `cv.PH()`, a pixel is half a cell and
+  about square. Only `c.clock` (seconds, keeps running), `c.t` (the story's
+  entry progress 0→1), `c.seed` and the report may decide the picture.
+- Shapes (`internal/fx/shapes.go`): `Disc`, `Ring`, `Glow`, `Rays`,
+  `LinearGradient`, `RadialGradient`, `Waves` (hills, seas, sine bands),
+  `Blobs` (metaballs), `Stripes`, `Box`, `Polygon`, `Triangle`, `Skyline`,
+  `Halftone`, `Orbit`/`OrbitPoint`, `Flames`, `Sparks` (embers),
+  `Starfield`, `Noise`. Decoration glyphs go in marks (`cv.Mark`); they only
+  show where the scrim is nearly gone.
+- `Motif` is the disc a linked transition carries: centre, radius, colour.
+
+Transitions (`internal/tui/scenes.go`, the shared registry): pairs of story ids
+→ `fx.Kind` and length (350–500 ms). Unlisted pairs where both stories have a
+scene use an iris from the incoming motif; anything else slides. Kinds: slide,
+iris, stripes, blinds, morph (the outgoing motif swells, travels and recolours
+into the incoming one, then opens like an iris), wipe, dissolve. Any key ends a
+transition, and the last frame is always the incoming screen itself.
+
+### Adding a scene to one story (only that story's file + one registry line)
+
+1. In `internal/tui/<story>.go`, declare `var xScene = Scene{...}` and set
+   `scene: &xScene` on the story's `story{...}`. Keep all text and numbers as
+   they are; do not touch `render`.
+2. Write `Colors`, `Paint`, `Motif` (pure, slow, theme colours only).
+3. Optionally add one line to `sceneLinks` in `scenes.go` for the pair with
+   your neighbour.
+4. Add your story (and a variant per palette branch) to the variants of
+   `TestScenesKeepTextReadable` and `TestScenesDoNotFlash`, and to the ids in
+   `TestScenesFitEverySize` (all in `scene_test.go`).
+5. `gofmt -l .`, `go vet ./...`, `go test -race ./...`, and the benchmarks
+   (`go test ./internal/tui -bench Scene`): one 200×60 frame under ~4 ms.
+
+## The eleven scenes
+
+Each line: palette source · shapes · motion · link to the next story · how the
+scrim keeps its text readable.
+
+1. **Intro: "scan".** Accent, with its hue shifted ±20° and darkened for
+   depth. Hex rain (as now) that slows and condenses into a soft grid of
+   halftone dots behind the year. Rain falls 1–3 rows/s, condenses over the
+   first second. Link → 2: iris from the year's centre, rim in accent. The
+   year (block digits) gets its card; rain only shows past the feather.
+2. **Commits: "growth".** Greens (Green, Tone(Green ±), Shift(Green, +30) toward
+   teal). Skyline of bars rising from the bottom (one per month, height = that
+   month's commits) and slow waves below them. Bars grow with the counter,
+   waves drift 0.03 rad/s. Link → 3: the tallest bar's colour field becomes the
+   fire (blinds opening upward, rim in Orange). The calendar sits on its card;
+   bars rise only in the free margins.
+3. **Streak: "fire"** (built). Yellow → Orange → Red → deep red, white-hot core
+   = Brighten(Yellow). Flames from the bottom, height = streak / 31 days
+   (full height at 31+), plus embers (Sparks) and a warm glow over a crimson
+   sky. Flames grow with the counter; tongues flicker at ≤ 1 Hz noise. Link → 4:
+   **morph**: the fire's heart (orange disc, low centre) swells, travels to
+   where the sun or moon will stand and turns into its colour, then opens onto
+   the sky. The big number and the bar sit on a card; flames are pulled toward
+   the background near text.
+4. **Rhythm: "sky of the day"** (built). By the report's peak hour: dawn 5–8
+   peach/pink (Orange+Yellow, Magenta+Red), day 8–17 blue/cyan with a Yellow
+   sun, dusk 17–21 orange/purple (Orange, Magenta, Blue+Magenta), night 21–5
+   deep indigo (Shift(Blue) darkened) with twinkling stars and a crescent moon.
+   Sky gradient, sun/moon on an arc that hugs the screen edges (so it is not
+   under the card), slow rays (0.015 turns/s), two rows of drifting hills. The
+   sun rises into place during the entry. Link → 5: iris from the sun.
+   The hour grid and its legend sit on one card; the calendar shades are kept
+   on exactly the theme background.
+5. **Persona: "stage".** A colour per persona: owl indigo + moon (Blue, Fg),
+   early bird sunrise (Orange, Yellow), weekend warrior neon (Magenta, Cyan),
+   streak machine red-orange (Red, Orange), code surgeon clinical cyan/white
+   (Cyan, Fg), steady shipper green (Green). Two spotlight beams (Triangles with
+   Glow pools) sweeping slowly, concentric Rings, confetti (marks) once the
+   name is typed. Beams sweep ±10° over 6 s. Link → 6: the spotlight pool
+   becomes the biggest language blob (morph). The name's frame and the "why"
+   line sit on the card.
+6. **Languages: "liquid".** Each language's own colour (a fixed map, blended
+   30 % toward the theme's nearest palette colour so it stays native). Blobs
+   (metaballs) sized by share, drifting and merging slowly (≤ 2 px/s). Link →
+   7: the largest blob becomes the sun of the orbit (morph). Bars and
+   percentages on the card; blobs fill the margins.
+7. **Projects: "orbit".** Yellow sun, planets in Blue, Magenta, Cyan, Green.
+   Top project as a sun (Disc + Glow), the others as planets on Orbit rings
+   (OrbitPoint), radius by rank, size by commits. Planets turn 0.01–0.03
+   turns/s. Link → 8: stripes in Green and Red, the colours of the next story.
+   The project list sits on its card.
+8. **Lines: "rain".** Green and Red. Green "+" marks rising and red "−" marks
+   falling, in the real ratio of added to deleted lines, as Sparks-like
+   particles. 1–3 rows/s. Link → 9: dissolve into the word cloud (rim in Fg).
+   The numbers sit on the card; rain only in the margins.
+9. **Words: "cloud".** Fg and Muted at very low strength plus one accent hue.
+   The user's top words drifting very faintly across the margins, as marks
+   (never touching the card). 0.5 cells/s. Link → 10: blinds.
+10. **Vs last year: "two mountains".** Teal (Shift(Cyan)) and gold
+    (Yellow+Orange). Last year as a ghost silhouette (Polygon, 30 %), this year
+    on top (Polygon, full), heights by commits. Mountains rise with the counter;
+    a slow cloud band (Waves, band) drifts. Link → 11: iris from the higher
+    peak, rim in gold. The delta and numbers on the card.
+11. **Summary: "collector card".** All palette colours: a holographic gradient
+    mesh (two RadialGradients + Stripes at low opacity, hue phase drifting 0.02
+    turns/s), a rotating border (Ring/Stripes along the screen edge), confetti
+    once. The summary table sits on its card; the hologram only around it.

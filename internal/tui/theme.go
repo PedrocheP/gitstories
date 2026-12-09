@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/PedrocheP/gitstories/internal/fx"
 )
 
 // Theme is the handful of colours the stories use. Every field is set.
@@ -25,6 +27,11 @@ type Theme struct {
 	// Background is the theme's background colour, which living backgrounds
 	// fade into. nil = unknown (the ANSI theme): the terminal is asked.
 	Background color.Color
+
+	// Palette is the theme's own colours (red, green, yellow, blue…), the
+	// raw material of the stories' bold scenes. nil = the theme has none
+	// (the ANSI theme): no scenes, only the subtle backgrounds.
+	Palette *fx.Palette
 }
 
 // ansiHeat is the calendar ramp of the ANSI theme: no commits is the terminal's
@@ -196,7 +203,38 @@ func themeFromOmarchy(kv map[string]string) (Theme, bool) {
 	if a, ok := get("accent"); ok && saturated(a) {
 		th.Accent = a
 	}
+	th.Palette = omarchyPalette(get, th)
 	return th, true
+}
+
+// omarchyPalette is the theme's terminal colours for scenes, or nil when
+// it lacks one of them (then the stories keep their subtle backgrounds).
+// Orange is optional: without it, a blend of red and yellow.
+func omarchyPalette(get func(keys ...string) (color.Color, bool), th Theme) *fx.Palette {
+	var cs [5]color.Color
+	for i, name := range []string{"red", "yellow", "cyan", "blue", "magenta"} {
+		c, ok := get(name, "colors.normal."+name)
+		if !ok {
+			return nil
+		}
+		cs[i] = c
+	}
+	p := &fx.Palette{
+		Base:    fx.ToRGB(th.Background),
+		Fg:      fx.ToRGB(th.Text),
+		Red:     fx.ToRGB(cs[0]),
+		Yellow:  fx.ToRGB(cs[1]),
+		Green:   fx.ToRGB(th.Good),
+		Cyan:    fx.ToRGB(cs[2]),
+		Blue:    fx.ToRGB(cs[3]),
+		Magenta: fx.ToRGB(cs[4]),
+		Accent:  fx.ToRGB(th.Accent),
+	}
+	p.Orange = fx.Blend(p.Red, p.Yellow, 0.5)
+	if o, ok := get("orange"); ok {
+		p.Orange = fx.ToRGB(o)
+	}
+	return p
 }
 
 func normHex(v string) string {

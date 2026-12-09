@@ -102,14 +102,17 @@ type Model struct {
 	prof   fx.Profile  // the terminal's colours (tea.ColorProfileMsg)
 	termBg color.Color // the terminal's background (tea.BackgroundColorMsg), nil until it says
 	trans  transition
+	hold   holdCache // the settled screen of an animating story with a scene
 }
 
 // transition is the move from one story to the next, while it plays.
 type transition struct {
 	active  bool
-	from    string // the screen that was up when the user moved, frozen
+	from    string     // the screen that was up when the user moved, frozen
+	frozen  *fx.Frozen // its story area, cut into cells once (read only)
 	dir     fx.Direction
 	elapsed float64 // seconds
+	link    fx.Link // its shape and length (see linkFor)
 }
 
 // frameMsg drives animations and the autoplay timer.
@@ -212,7 +215,7 @@ func (m Model) frameEvery() time.Duration {
 	switch {
 	case m.pos < 1 || m.trans.active:
 		return time.Second / fps
-	case m.opt.Autoplay || (m.fxOn() && m.stories[m.idx].live):
+	case m.opt.Autoplay || (m.fxOn() && m.stories[m.idx].live) || m.sceneFor(m.idx) != nil:
 		return time.Second / ambientFPS
 	}
 	return 0
@@ -243,6 +246,35 @@ func (m Model) Init() tea.Cmd {
 
 // Update handles keys, resizes and animation frames.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	nm, cmd := m.update(msg)
+	if mm, ok := nm.(Model); ok {
+		return mm.withHold(), cmd
+	}
+	return nm, cmd
+}
+
+// holdCache is the settled screen of the current story, kept while it
+// animates (its text's card is drawn from it; see Model.stage).
+type holdCache struct {
+	gen, w, h int
+	s         string
+}
+
+// withHold fills the hold cache when the current story has a scene and is
+// still animating, once per story entry and size; else empties it.
+func (m Model) withHold() Model {
+	if m.pos >= 1 || m.sceneFor(m.idx) == nil {
+		m.hold = holdCache{}
+		return m
+	}
+	if m.hold.gen != m.gen || m.hold.w != m.w || m.hold.h != m.h || m.hold.s == "" {
+		s, _ := m.layout(m.stories[m.idx], m.canvasFor(m.idx, 1))
+		m.hold = holdCache{gen: m.gen, w: m.w, h: m.h, s: s}
+	}
+	return m
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
@@ -286,7 +318,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.clock += dt
 			if m.trans.active {
 				m.trans.elapsed += dt
-				if m.trans.elapsed >= fx.TransitionTime {
+				if m.trans.elapsed >= m.trans.link.Duration() {
 					m.trans = transition{}
 				}
 			}
@@ -328,8 +360,15 @@ func (m Model) goTo(i int) (tea.Model, tea.Cmd) {
 	}
 	m.trans = transition{}
 	from := m.Render()
+	cf := m.canvasFor(m.idx, m.pos)
+	link := m.linkFor(m.idx, i, cf, m.canvasFor(i, 1))
+	// The story area of the outgoing screen, cut into cells once.
+	var frozen *fx.Frozen
+	if lines := strings.Split(from, "\n"); len(lines) == m.h && m.h > 2 {
+		frozen = fx.Freeze(strings.Join(lines[1:m.h-1], "\n"), m.w, m.h-2)
+	}
 	m.enter(i)
-	m.trans = transition{active: true, from: from, dir: dir}
+	m.trans = transition{active: true, from: from, frozen: frozen, dir: dir, link: link}
 	return m, m.tick()
 }
 
@@ -362,38 +401,30 @@ func (m Model) Render() string {
 	return screen
 }
 
-// storyTransition is how one story gives way to the next.
-var storyTransition = fx.Slide
-
 // transitionFrame plays the transition on the story area only: the
 // progress bar and the footer already show where you are going.
 func (m Model) transitionFrame(to string) string {
 	w, h := m.w, m.h
-	p := m.trans.elapsed / fx.TransitionTime
-	from, dst := strings.Split(m.trans.from, "\n"), strings.Split(to, "\n")
-	if len(from) != h || len(dst) != h {
+	p := m.trans.elapsed / m.trans.link.Duration()
+	dst := strings.Split(to, "\n")
+	if m.trans.frozen == nil || len(dst) != h {
 		return to // resized mid-way: just show where we are going
 	}
-	mid := storyTransition(strings.Join(from[1:h-1], "\n"), strings.Join(dst[1:h-1], "\n"), w, h-2, p, m.trans.dir)
+	mid := m.trans.link.PlayFrozen(m.trans.frozen, strings.Join(dst[1:h-1], "\n"), w, h-2, p, m.trans.dir)
 	return dst[0] + "\n" + mid + "\n" + dst[h-1]
 }
 
-// screen is the current story with its progress bar, footer and (when
-// effects are on) its living background.
-func (m Model) screen() string {
-	w, h := m.w, m.h
-	// Layout: progress bar, blank line, story, footer.
-	bodyH := h - 3
-	st := m.stories[m.idx]
+// canvasFor is what story i needs to draw itself at progress t, now.
+func (m Model) canvasFor(i int, t float64) canvas {
 	c := canvas{
 		r:    &m.r,
 		opt:  &m.opt,
 		txt:  &m.txt,
 		lang: &m.lang,
 		th:   m.th,
-		t:    m.pos,
-		w:    min(w-4, maxContentWidth),
-		h:    bodyH,
+		t:    t,
+		w:    min(m.w-4, maxContentWidth),
+		h:    m.h - 3,
 
 		saved:   m.saved,
 		saveErr: m.saveErr,
@@ -401,9 +432,46 @@ func (m Model) screen() string {
 		effects: m.fxOn(),
 		prof:    m.prof,
 		clock:   m.clock,
-		seed:    storySeed(st.id),
+		seed:    storySeed(m.stories[i].id),
 	}
-	body := st.render(c)
+	if m.scenesOn() {
+		c.pal = m.th.Palette
+	}
+	return c
+}
+
+// screen is the current story with its progress bar, footer and (when
+// effects are on) its scene or living background.
+func (m Model) screen() string {
+	st := m.stories[m.idx]
+	c := m.canvasFor(m.idx, m.pos)
+	out, body := m.layout(st, c)
+	w, h := m.w, m.h
+	if sc := m.sceneFor(m.idx); sc != nil {
+		hold := ""
+		if m.pos < 1 {
+			hold = m.withHold().hold.s // cached by Update; computed here otherwise
+		}
+		return m.stage(sc, c, out, hold)
+	}
+	if base := m.base(); c.effects && st.background != nil && base != nil {
+		l := fx.NewLayer(w, h)
+		st.background(c, l)
+		// What must stay readable: the progress bar, the story, the footer
+		// (both chrome rows whole: a digit beside "q quit" would read as a key).
+		focus := []fx.Rect{{X: 0, Y: 0, W: w, H: 1}, fx.Bounds(body).Offset(0, 2), {X: 0, Y: h - 1, W: w, H: 1}}
+		out = fx.Compose(out, l, fx.Attention{Base: base, Focus: focus})
+	}
+	return out
+}
+
+// layout is the plain screen of story st drawn with c: progress bar,
+// blank line, the story centred, footer; exactly w×h. body is the story
+// area alone.
+func (m Model) layout(st story, c canvas) (out, body string) {
+	w, h := m.w, m.h
+	bodyH := h - 3
+	body = st.render(c)
 	body = lipgloss.Place(w, bodyH, lipgloss.Center, lipgloss.Center, clip(body, c.w, bodyH))
 
 	help := m.txt.KeysHelp
@@ -416,16 +484,7 @@ func (m Model) screen() string {
 	footer := fmt.Sprintf("%d/%d   %s", m.idx+1, len(m.stories), help)
 	footer = lipgloss.PlaceHorizontal(w, lipgloss.Center, fg(m.th.Muted).Render(footer))
 
-	out := fit(strings.Join([]string{m.progressBar(w), "", body, footer}, "\n"), w, h)
-	if base := m.base(); c.effects && st.background != nil && base != nil {
-		l := fx.NewLayer(w, h)
-		st.background(c, l)
-		// What must stay readable: the progress bar, the story, the footer
-		// (both chrome rows whole: a digit beside "q quit" would read as a key).
-		focus := []fx.Rect{{X: 0, Y: 0, W: w, H: 1}, fx.Bounds(body).Offset(0, 2), {X: 0, Y: h - 1, W: w, H: 1}}
-		out = fx.Compose(out, l, fx.Attention{Base: base, Focus: focus})
-	}
-	return out
+	return fit(strings.Join([]string{m.progressBar(w), "", body, footer}, "\n"), w, h), body
 }
 
 // storySeed gives each story its own, fixed background pattern.
