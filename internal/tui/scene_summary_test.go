@@ -21,6 +21,7 @@ var allPersonas = []string{
 }
 
 func TestSummarySceneKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	vs := []sceneVariant{
 		{"saved", "summary", sampleReport(), func(m *Model) { m.saved = "/home/me/gitstories-2026.svg" }},
 		{"failed", "summary", sampleReport(), func(m *Model) { m.saveErr = errors.New("permission denied") }},
@@ -34,6 +35,7 @@ func TestSummarySceneKeepsTextReadable(t *testing.T) {
 }
 
 func TestSummarySceneDoesNotFlash(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			for _, p := range []string{stats.PersonaNightOwl, stats.PersonaEarlyBird} {
@@ -51,6 +53,7 @@ func TestSummarySceneDeterministic(t *testing.T) { checkSceneDeterministic(t, "s
 // TestSummaryHuesFollowPersona: the foil is in the persona's own hues, all
 // from the theme's palette, and two personas never share a foil.
 func TestSummaryHuesFollowPersona(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	p := th.Palette
 	first := map[string]fx.RGB{
@@ -83,6 +86,7 @@ func TestSummaryHuesFollowPersona(t *testing.T) {
 // TestSummaryConfettiOnce: the confetti bursts as the card comes in and
 // then rests: the settled card shows it at any clock, in the margins.
 func TestSummaryConfettiOnce(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	m := sceneModel(sampleReport(), th, Options{}, 120, 40)
 	i := storyIndex(t, m, "summary")

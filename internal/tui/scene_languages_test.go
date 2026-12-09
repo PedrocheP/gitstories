@@ -224,11 +224,13 @@ func waveCDeterministic(t *testing.T, variants []waveCVariant) {
 }
 
 func TestLanguagesSceneKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	low := waveCContrast(t, languageVariants())
 	t.Logf("liquid: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
 }
 
 func TestLanguagesSceneDoesNotFlash(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		for _, v := range languageVariants()[:3] {
@@ -252,6 +254,7 @@ func TestLanguagesSceneIsDeterministic(t *testing.T) { waveCDeterministic(t, lan
 // TestLiquidBlobs: one blob per language (at most liquidMaxBlobs), bigger
 // for a bigger share, in distinct colours from the theme, moving slowly.
 func TestLiquidBlobs(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range languageVariants() {
 		m := sceneModel(v.r, th, Options{}, 200, 60)
@@ -298,6 +301,7 @@ func TestLiquidBlobs(t *testing.T) {
 
 // TestLanguagesToProjectsMorph: the biggest blob swells into the sun.
 func TestLanguagesToProjectsMorph(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	m := sceneModel(sampleReport(), th, Options{}, 120, 40)
 	m.enter(storyIndex(t, m, "languages"))

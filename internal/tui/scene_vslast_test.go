@@ -28,6 +28,7 @@ func xdVs(now, prev int) stats.Report {
 // commits last year there is a single mountain. The sun stands over the
 // winner and the transition carries the winner's summit.
 func TestVsLastMountains(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	const w, h = 120, 40
 	pw, ph := float64(w), float64(2*h)
@@ -88,6 +89,7 @@ func TestVsLastMountains(t *testing.T) {
 // TestVsLastLinksToSummary: the winner's summit morphs into the summary,
 // in gold, within 350–500 ms, and ends on the summary's own screen.
 func TestVsLastLinksToSummary(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	m := sceneModel(sampleReport(), th, Options{}, 120, 40)
 	vi := storyIndex(t, m, "vs-last-year")

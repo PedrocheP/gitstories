@@ -13,6 +13,7 @@ import (
 // TestCloudKeepsTextReadable: the words cloud keeps every text cell at
 // 4.5:1 (3:1 for bars) against everything around it.
 func TestCloudKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	t.Logf("cloud: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", measureContrast(t, cloudVariants()))
 }
 
@@ -22,6 +23,7 @@ func TestCloudKeepsTextReadable(t *testing.T) {
 // edge, and stands out from its own cell by at most 2:1, far under the
 // 4.5:1 of real text, so it cannot pass for content. And they do show.
 func TestCloudWordsStayFaintAndOffTheCard(t *testing.T) {
+	t.Parallel()
 	for name, kv := range map[string]map[string]string{"dark": darkKV, "light": lightKV, "dim": dimKV} {
 		th := kvTheme(t, kv)
 		for _, sz := range sceneSizes {
@@ -72,6 +74,7 @@ func TestCloudWordsStayFaintAndOffTheCard(t *testing.T) {
 func TestCloudDoesNotFlash(t *testing.T) { flashCheck(t, cloudVariants()) }
 
 func TestCloudFitsEverySize(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{"wide": wideReport(), "weird": weirdReport()}
 	for _, v := range cloudVariants() {
 		reports[v.name] = v.r
@@ -86,6 +89,7 @@ func TestCloudOffAndReducedAreStatic(t *testing.T) { staticCheck(t, cloudVariant
 // TestCloudLinks: Lines dissolves into the cloud, the cloud opens onto
 // Vs last year in blinds; both lengths in range.
 func TestCloudLinks(t *testing.T) {
+	t.Parallel()
 	for pair, kind := range map[[2]string]fx.Kind{{"lines", "words"}: fx.KindDissolve, {"words", "vs-last-year"}: fx.KindBlinds} {
 		s, ok := sceneLink(pair[0], pair[1])
 		if !ok || s.kind != kind || s.time < fx.MinLinkTime || s.time > fx.MaxLinkTime {

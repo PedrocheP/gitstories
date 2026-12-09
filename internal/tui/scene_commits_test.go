@@ -17,6 +17,7 @@ func onlyMonth(m, n int) stats.Report {
 }
 
 func TestCommitsSceneKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	low := checkSceneContrast(t, []sceneVariant{
 		{"sample", "commits", sampleReport(), nil},
 		{"one", "commits", oneCommit(), nil},
@@ -26,6 +27,7 @@ func TestCommitsSceneKeepsTextReadable(t *testing.T) {
 }
 
 func TestCommitsSceneDoesNotFlash(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			worst := checkSceneFlash(t, sceneVariant{"sample", "commits", sampleReport(), nil}, kv, sz[0], sz[1], 3)
@@ -42,6 +44,7 @@ func TestCommitsSceneDeterministic(t *testing.T) { checkSceneDeterministic(t, "c
 // (the busiest the tallest, an empty month a stub), and grows in with the
 // story.
 func TestCommitsBarsFollowMonths(t *testing.T) {
+	t.Parallel()
 	r := sampleReport()
 	_, _, _, hs := growthBars(&r, 200, 120)
 	top, _ := busiestMonth(&r)
@@ -92,6 +95,7 @@ func TestCommitsBarsFollowMonths(t *testing.T) {
 // TestCommitsToStreakBlinds: the skyline hands over to the fire through
 // blinds whose edges glow in the fire's orange; and back.
 func TestCommitsToStreakBlinds(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		m := sceneModel(sampleReport(), th, Options{}, 120, 40)

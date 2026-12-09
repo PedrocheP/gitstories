@@ -36,11 +36,13 @@ func projectVariants() []waveCVariant {
 }
 
 func TestProjectsSceneKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	low := waveCContrast(t, projectVariants())
 	t.Logf("orbit: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", low)
 }
 
 func TestProjectsSceneDoesNotFlash(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		for _, v := range []waveCVariant{projectVariants()[0], projectVariants()[3]} {
@@ -65,6 +67,7 @@ func TestProjectsSceneIsDeterministic(t *testing.T) { waveCDeterministic(t, proj
 // (up to orbitMaxPlanets) a planet, bigger with more commits, further out
 // the lower it ranks, turning 0.01–0.03 turns a second.
 func TestOrbitPlanets(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range projectVariants() {
 		m := sceneModel(v.r, th, Options{}, 200, 60)
@@ -107,6 +110,7 @@ func TestOrbitPlanets(t *testing.T) {
 // TestProjectsToLinesLink: the orbit hands over to the lines story with
 // stripes, both ways.
 func TestProjectsToLinesLink(t *testing.T) {
+	t.Parallel()
 	for _, pair := range [][2]string{{"projects", "lines"}, {"lines", "projects"}} {
 		s, ok := sceneLink(pair[0], pair[1])
 		if !ok || s.kind != fx.KindStripes || s.time < fx.MinLinkTime || s.time > fx.MaxLinkTime {

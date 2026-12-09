@@ -112,6 +112,7 @@ func measureContrast(t *testing.T, variants []waveBVariant) float64 {
 // TestStageKeepsTextReadable: every persona's stage keeps every text cell
 // at 4.5:1 (3:1 for block glyphs) against everything around it.
 func TestStageKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	t.Logf("stage: lowest contrast of rule-meeting text against any nearby cell: %.2f:1", measureContrast(t, stageVariants()))
 }
 
@@ -200,6 +201,7 @@ func fitCheck(t *testing.T, id string, reports map[string]stats.Report) {
 }
 
 func TestStageFitsEverySize(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{"one": oneCommit(), "wide": wideReport(), "weird": weirdReport()}
 	for _, v := range stageVariants() {
 		reports[v.name] = v.r
@@ -272,6 +274,7 @@ func TestStageOffAndReducedAreStatic(t *testing.T) { staticCheck(t, stageVariant
 // TestStageWorldsAreDistinct: every persona has its own colours, and none
 // is the fire's or the sky's.
 func TestStageWorldsAreDistinct(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	seen := map[fx.RGB]string{}
 	for _, id := range waveBPersonas {
@@ -294,6 +297,7 @@ func TestStageWorldsAreDistinct(t *testing.T) {
 // the pair with Languages is a morph too (its other half is the
 // languages scene's own motif).
 func TestRhythmToPersonaMorph(t *testing.T) {
+	t.Parallel()
 	for _, pair := range [][2]string{{"rhythm", "persona"}, {"persona", "languages"}} {
 		if s, ok := sceneLink(pair[0], pair[1]); !ok || s.kind != fx.KindMorph || s.time < fx.MinLinkTime || s.time > fx.MaxLinkTime {
 			t.Errorf("%v: %+v %v", pair, s, ok)

@@ -58,6 +58,7 @@ func xdVariants() []xdVariant {
 // TestWave2DScenesKeepTextReadable is TestScenesKeepTextReadable for the
 // rain and the mountains, with their edge cases.
 func TestWave2DScenesKeepTextReadable(t *testing.T) {
+	t.Parallel()
 	themes := map[string]map[string]string{"dark": darkKV, "light": lightKV, "dim": dimKV}
 	clocks := []float64{0, 1.7, 13.3, 47.9}
 	if testing.Short() {
@@ -97,6 +98,7 @@ func TestWave2DScenesKeepTextReadable(t *testing.T) {
 // counters (vs-last-year's big "+45.2 %" counts up digit by digit) are
 // content, not the scene.
 func TestWave2DScenesDoNotFlash(t *testing.T) {
+	t.Parallel()
 	const fps = 60.0
 	secs := 2.0
 	if testing.Short() {
@@ -157,6 +159,7 @@ func TestWave2DScenesDoNotFlash(t *testing.T) {
 // several clocks, settling and in the middle of the transitions into and
 // out of both stories: never a line too long, always h lines.
 func TestWave2DScenesFitEverySize(t *testing.T) {
+	t.Parallel()
 	reports := map[string]stats.Report{
 		"sample": sampleReport(), "one": oneCommit(), "wide": wideReport(), "weird": weirdReport(),
 		"no deletions": xdLines("", 10, 0).r, "no additions": xdLines("", 0, 10).r,
@@ -200,6 +203,7 @@ func TestWave2DScenesFitEverySize(t *testing.T) {
 // TestWave2DScenesAreDeterministic: the same state draws the same frame;
 // the clock moves the picture; a settled scene keeps ticking.
 func TestWave2DScenesAreDeterministic(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		for _, v := range xdVariants() {
@@ -227,6 +231,7 @@ func TestWave2DScenesAreDeterministic(t *testing.T) {
 // settled Reduced story are the static look, byte for byte, and Full
 // motion shows the scene.
 func TestWave2DOffAndReducedAreStatic(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, v := range xdVariants() {
 		for _, sz := range sceneSizes {
@@ -280,6 +285,7 @@ func xdRainCount(t *testing.T, r stats.Report, clock float64) (plus, minus int) 
 // TestLinesRainRatio: the rain is "+" and "−" in the real ratio of lines
 // added to deleted; a side with none shows none; a huge ratio keeps both.
 func TestLinesRainRatio(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		added, deleted int
 		lo, hi         float64 // share of "+" drops
@@ -309,6 +315,7 @@ func TestLinesRainRatio(t *testing.T) {
 // TestLinesRainIsDenserAtTheSides: more drops in the outer quarters of the
 // screen than in the middle half, where the text is.
 func TestLinesRainIsDenserAtTheSides(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	m := sceneModel(sampleReport(), th, Options{}, 200, 60)
 	i := storyIndex(t, m, "lines")
@@ -338,6 +345,7 @@ func TestLinesRainIsDenserAtTheSides(t *testing.T) {
 // onto the mountains when there are no words; both end on the incoming
 // screen.
 func TestLinesLinks(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	noWords := sampleReport()
 	noWords.Words = stats.Words{}

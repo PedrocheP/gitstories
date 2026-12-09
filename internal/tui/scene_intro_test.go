@@ -250,6 +250,7 @@ func playLink(t *testing.T, m Model, from string, dir int) (fx.Link, int, bool) 
 }
 
 func TestIntroSceneKeepsTextReadable(t *testing.T) {
+	t.Parallel()
 	few := sampleReport()
 	few.Scan = stats.Scan{Repos: 2, ReposWithCommits: 1, Projects: 2}
 	low := checkSceneContrast(t, []sceneVariant{
@@ -261,6 +262,7 @@ func TestIntroSceneKeepsTextReadable(t *testing.T) {
 }
 
 func TestIntroSceneDoesNotFlash(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		for _, sz := range [][2]int{{80, 24}, {120, 40}} {
 			worst := checkSceneFlash(t, sceneVariant{"sample", "intro", sampleReport(), nil}, kv, sz[0], sz[1], 0)
@@ -276,6 +278,7 @@ func TestIntroSceneDeterministic(t *testing.T) { checkSceneDeterministic(t, "int
 // TestIntroSceneWithoutPalette: a theme without a palette keeps the old
 // hex rain (the ambient layer), not the scene.
 func TestIntroSceneWithoutPalette(t *testing.T) {
+	t.Parallel()
 	m := fxModel(sampleReport(), Options{}, 120, 40)
 	if m.sceneFor(0) != nil {
 		t.Fatal("a scene without a palette")
@@ -291,6 +294,7 @@ func TestIntroSceneWithoutPalette(t *testing.T) {
 // morph the other way round. Both last 350–500 ms and end on the incoming
 // screen itself.
 func TestIntroToCommitsMorph(t *testing.T) {
+	t.Parallel()
 	for _, kv := range []map[string]string{darkKV, lightKV} {
 		th := kvTheme(t, kv)
 		for _, sz := range sceneSizes {
@@ -330,6 +334,7 @@ func TestIntroToCommitsMorph(t *testing.T) {
 // TestIntroYearSpot: the scene knows where the year is, so its halo, its
 // dots and its motif sit behind it.
 func TestIntroYearSpot(t *testing.T) {
+	t.Parallel()
 	th := kvTheme(t, darkKV)
 	for _, sz := range sceneSizes {
 		m := sceneModel(sampleReport(), th, Options{Static: true}, sz[0], sz[1])
